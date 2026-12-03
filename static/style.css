@@ -2,9 +2,38 @@
 
 * { box-sizing: border-box; }
 body { font-family: system-ui, sans-serif; padding: 1rem; max-width: 420px; margin: 0 auto; }
+h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+h3 { font-size: 1rem; margin: 1rem 0 0.5rem; color: #333; }
+
 #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 1rem 0; }
 .tile { aspect-ratio: 1; background: #eef; border: 2px solid #333; border-radius: 0.5rem;
-  display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; text-transform: uppercase; }
-.tile.selected { background: #cfc; }
-#message { margin: 0.5rem 0; color: #b00; }
-#words { margin-top: 1rem; }
+  display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; text-transform: uppercase;
+  user-select: none; cursor: pointer; }
+.tile.selected { background: #cfc; border-color: #0a0; }
+.tile.path { background: #ffd54f; border-color: #f57f17; }
+
+#controls { margin-bottom: 0.5rem; }
+#controls button { padding: 0.5rem 1rem; font-size: 1rem; margin-right: 0.5rem; cursor: pointer; }
+
+#message { margin: 0.5rem 0; color: #b00; min-height: 1.2rem; }
+
+#entry { margin: 0.5rem 0; display: flex; gap: 0.5rem; align-items: center; }
+#entry input { flex: 1; padding: 0.5rem; font-size: 1rem; }
+#entry button { padding: 0.5rem 1rem; cursor: pointer; }
+
+#score { font-weight: bold; font-size: 1.1rem; margin: 0.5rem 0; }
+
+#found-list { list-style: none; padding: 0; margin: 0.5rem 0; }
+#found-list li { padding: 0.3rem 0.5rem; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; cursor: pointer; }
+#found-list li:hover { background: #f5f5f5; }
+#found-list li .score { color: #666; font-size: 0.9rem; }
+
+#all-list { list-style: none; padding: 0; margin: 0.5rem 0; }
+#all-list li { padding: 0.3rem 0.5rem; border-bottom: 1px solid #eee; font-size: 0.95rem; }
+#all-list li.found { color: #0a0; }
+#all-list li.missed { color: #999; }
+
+@media (max-width: 375px) {
+  body { padding: 0.5rem; }
+  .tile { font-size: 1.2rem; }
+}
