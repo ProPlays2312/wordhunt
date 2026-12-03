@@ -50,7 +50,7 @@ async function apiPost(path, body) {
 
 async function fetchBoard() {
   try {
-    const data = await apiPost("/api/generate", {
+    const data = await apiPost("/generate", {
       target_min_words: 8,
       max_attempts: 1000,
     });
@@ -67,7 +67,7 @@ async function fetchBoard() {
 }
 
 async function validateWord(candidate) {
-  return apiPost("/api/validate", {
+  return apiPost("/validate", {
     candidate,
     board: state.board,
     found: Array.from(state.found),
@@ -75,7 +75,7 @@ async function validateWord(candidate) {
 }
 
 async function solveBoard() {
-  return apiPost("/api/solve", { board: state.board });
+  return apiPost("/solve", { board: state.board });
 }
 
 // ---------- Rendering ----------
@@ -86,8 +86,6 @@ function renderBoard() {
     row.forEach((letter, c) => {
       const tile = document.createElement("div");
       tile.className = "tile";
-      tile.style.width = "64px";
-      tile.style.height = "64px";
       tile.textContent = letter;
       tile.dataset.r = r;
       tile.dataset.c = c;
@@ -271,13 +269,13 @@ boardEl.addEventListener("mousedown", (e) => {
   startCell(tile);
 });
 
-boardEl.addEventListener("mouseenter", (e) => {
+boardEl.addEventListener("mouseover", (e) => {
   const tile = e.target.closest(".tile");
   if (!tile) return;
   extendCell(tile);
 });
 
-boardEl.addEventListener("mouseup", () => {
+document.addEventListener("mouseup", () => {
   if (isDragging) submitCurrent();
 });
 

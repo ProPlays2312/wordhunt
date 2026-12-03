@@ -32,9 +32,9 @@ _DEFAULT_VOCAB_PATH = str(
 )
 
 try:
-    DEFAULT_VOCABULARY: set[str] = set(load_list(_DEFAULT_VOCAB_PATH))
+    DEFAULT_VOCABULARY: frozenset[str] = frozenset(load_list(_DEFAULT_VOCAB_PATH))
 except (FileNotFoundError, ValueError):
-    DEFAULT_VOCABULARY = set()
+    DEFAULT_VOCABULARY = frozenset()
 
 
 def make_board() -> list[list[str]]:

@@ -16,6 +16,7 @@ Only interface.py is imported across folders. Nothing imports trie.py / dfs.py i
 from __future__ import annotations
 
 from collections.abc import Collection
+from functools import lru_cache
 
 from .dfs import find_words as dfs_find_words
 from .dfs import is_traceable as dfs_is_traceable
@@ -24,12 +25,22 @@ from .trie import Trie
 MIN_LENGTH: int = 3
 
 
+@lru_cache(maxsize=2)
+def _build_cached_trie(vocabulary: frozenset[str]) -> Trie:
+    """Cache the Trie for immutable frozenset vocabularies."""
+    return Trie.build(vocabulary)
+
+
 def find_words(
     board: list[list[str]],
     vocabulary: Collection[str],
 ) -> list[dict]:
     """Find all valid traceable words on the board. Deduplicated by word string."""
-    trie = Trie.build(vocabulary)
+    trie = (
+        _build_cached_trie(vocabulary)
+        if isinstance(vocabulary, frozenset)
+        else Trie.build(vocabulary)
+    )
     return dfs_find_words(board, trie, MIN_LENGTH)
 
 

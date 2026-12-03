@@ -16,13 +16,13 @@ from wordlist.interface import load_list
 
 app = Flask(__name__)
 
-VOCABULARY: list[str] = []
+VOCABULARY: frozenset[str] = frozenset()
 
 WORDLIST_PATH = os.path.join(os.path.dirname(__file__), "wordlist", "enable.txt")
 try:
-    VOCABULARY = load_list(WORDLIST_PATH)
+    VOCABULARY = frozenset(load_list(WORDLIST_PATH))
 except (FileNotFoundError, ValueError):
-    VOCABULARY = []
+    VOCABULARY = frozenset()
     print(
         f"Warning: could not load word list from {WORDLIST_PATH!r}; "
         "starting with an empty vocabulary."
@@ -65,7 +65,14 @@ def api_generate():
     max_attempts = data.get("max_attempts")
     if target_min_words is None or max_attempts is None:
         return jsonify({"error": "missing target_min_words or max_attempts"}), 400
-    board = bg_generate_board(int(target_min_words), int(max_attempts), bs_solve)
+    try:
+        target = int(target_min_words)
+        attempts = int(max_attempts)
+    except (TypeError, ValueError):
+        return jsonify({"error": "target_min_words and max_attempts must be integers"}), 400
+    if target < 0 or attempts <= 0:
+        return jsonify({"error": "invalid target_min_words or max_attempts"}), 400
+    board = bg_generate_board(target, attempts, bs_solve)
     if board is None:
         return jsonify({"error": "target unreachable"})
     return jsonify({"board": board})
@@ -76,9 +83,9 @@ def api_validate():
     data = request.get_json(silent=True) or {}
     candidate = data.get("candidate")
     board = data.get("board")
-    found = data.get("found", [])
-    if candidate is None or board is None:
-        return jsonify({"error": "missing candidate or board"}), 400
+    found = data.get("found") or []
+    if not isinstance(candidate, str) or board is None or not isinstance(found, list):
+        return jsonify({"error": "invalid or missing candidate, board, or found"}), 400
     accepted, reason = bv_validate_word(candidate, board, set(found), VOCABULARY)
     return jsonify({"accepted": accepted, "reason": reason})
 
