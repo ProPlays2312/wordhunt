@@ -12,20 +12,25 @@ from flask import Flask, jsonify, request, send_from_directory
 from brain.generate import generate_board as bg_generate_board
 from brain.solve import solve as bs_solve
 from brain.validate import validate_word as bv_validate_word
-from wordlist.interface import load_list
+from wordlist.interface import load_online_vocabulary
 
 app = Flask(__name__)
 
-VOCABULARY: frozenset[str] = frozenset()
+ONLINE_FREQ_URL = (
+    "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/"
+    "content/2018/en/en_50k.txt"
+)
+ONLINE_DICT_URL = "https://norvig.com/ngrams/enable1.txt"
 
-WORDLIST_PATH = os.path.join(os.path.dirname(__file__), "wordlist", "enable.txt")
 try:
-    VOCABULARY = frozenset(load_list(WORDLIST_PATH))
-except (FileNotFoundError, ValueError):
+    VOCABULARY: frozenset[str] = load_online_vocabulary(
+        ONLINE_FREQ_URL, ONLINE_DICT_URL
+    )
+except ValueError:
     VOCABULARY = frozenset()
     print(
-        f"Warning: could not load word list from {WORDLIST_PATH!r}; "
-        "starting with an empty vocabulary."
+        f"Warning: could not fetch word lists from {ONLINE_FREQ_URL!r} / "
+        f"{ONLINE_DICT_URL!r}; starting with an empty vocabulary."
     )
 
 

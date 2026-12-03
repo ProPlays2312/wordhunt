@@ -36,6 +36,34 @@ def load_list(path: str) -> list[str]:
     return _load_list(path)
 
 
+def load_online_vocabulary(
+    freq_url: str,
+    dict_url: str,
+    short_limit: int = 8000,
+) -> frozenset[str]:
+    """Build a clean vocabulary by intersecting a frequency list with a dictionary.
+
+    3-letter words are restricted to the top `short_limit` frequency entries to
+    exclude obscure 3-letter abbreviations, while 4-16 letter words use the full
+    frequency list intersected with the dictionary.
+    """
+    from urllib.error import URLError
+
+    from .loader import fetch_url_tokens
+
+    try:
+        tokens = fetch_url_tokens(freq_url)
+        dict_words = frozenset(clean(fetch_url_tokens(dict_url)))
+    except (URLError, OSError, ValueError) as exc:
+        raise ValueError(f"Cannot load online vocabulary: {exc}") from exc
+
+    # FrequencyFiles like en_50k.txt have "<word> <count>" pairs; keep alpha tokens in order.
+    freq_words = [t for t in tokens if t.isalpha()]
+    short_words = {w for w in clean(freq_words[:short_limit]) if len(w) == MIN_LENGTH}
+    long_words = {w for w in clean(freq_words) if len(w) > MIN_LENGTH}
+    return frozenset((short_words | long_words) & dict_words)
+
+
 def clean(words: Iterable[str]) -> list[str]:
     """Clean an iterable of raw words into a sorted, deduplicated list.
 

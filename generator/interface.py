@@ -21,19 +21,22 @@ from collections.abc import Callable
 from pathlib import Path
 
 from letters.weights import random_board
-from wordlist.interface import load_list
+from wordlist.interface import load_online_vocabulary
 
-# Default vocabulary, loaded once at module level from a bundled ENABLE file.
-# Falls back to an empty set if the bundled list is missing so the module stays
-# importable in any environment; callers can bind find_words to their own
-# vocabulary via a lambda for deterministic tests.
-_DEFAULT_VOCAB_PATH = str(
-    Path(__file__).resolve().parent.parent / "wordlist" / "enable.txt"
+# Default vocabulary, fetched from online word lists.
+# Falls back to an empty frozenset if offline so the module stays importable;
+# callers can bind find_words to their own vocabulary for deterministic tests.
+_ONLINE_FREQ_URL = (
+    "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/"
+    "content/2018/en/en_50k.txt"
 )
+_ONLINE_DICT_URL = "https://norvig.com/ngrams/enable1.txt"
 
 try:
-    DEFAULT_VOCABULARY: frozenset[str] = frozenset(load_list(_DEFAULT_VOCAB_PATH))
-except (FileNotFoundError, ValueError):
+    DEFAULT_VOCABULARY: frozenset[str] = load_online_vocabulary(
+        _ONLINE_FREQ_URL, _ONLINE_DICT_URL
+    )
+except ValueError:
     DEFAULT_VOCABULARY = frozenset()
 
 

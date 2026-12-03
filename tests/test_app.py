@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pathlib
 
+import app as app_module
+import generator.interface as gen_iface
 from app import app
 
 
@@ -14,7 +16,24 @@ def test_index_serves_html():
     assert b"Word Hunt" in res.data
 
 
-def test_api_generate_and_solve_and_validate():
+def test_api_generate_and_solve_and_validate(monkeypatch):
+    if not app_module.VOCABULARY:
+        sample = frozenset(
+            {"cat", "cats", "act", "acts", "rat", "rats", "art", "arts", "tar", "star", "cart", "scar"}
+        )
+        monkeypatch.setattr(app_module, "VOCABULARY", sample)
+        monkeypatch.setattr(gen_iface, "DEFAULT_VOCABULARY", sample)
+        monkeypatch.setattr(
+            gen_iface,
+            "make_board",
+            lambda: [
+                ["C", "A", "T", "S"],
+                ["R", "A", "T", "S"],
+                ["S", "T", "A", "R"],
+                ["X", "X", "X", "X"],
+            ],
+        )
+
     client = app.test_client()
 
     gen = client.post("/api/generate", json={"target_min_words": 8, "max_attempts": 50})
@@ -65,3 +84,21 @@ def test_frontend_js_uses_valid_api_paths():
     assert 'apiPost("/generate"' in js
     assert 'apiPost("/validate"' in js
     assert 'apiPost("/solve"' in js
+
+
+def test_wordlist_load_list_from_url(monkeypatch):
+    import io
+    from wordlist.interface import load_list
+
+    class FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(
+        "wordlist.loader.urlopen",
+        lambda url, timeout=5: FakeResp(b"Cat dog! a 123 QUICK\n"),
+    )
+    assert load_list("https://example.com/words.txt") == ["cat", "dog", "quick"]
