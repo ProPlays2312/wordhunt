@@ -17,6 +17,10 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
+from .dfs import find_words as dfs_find_words
+from .dfs import is_traceable as dfs_is_traceable
+from .trie import Trie
+
 MIN_LENGTH: int = 3
 
 
@@ -25,9 +29,11 @@ def find_words(
     vocabulary: Collection[str],
 ) -> list[dict]:
     """Find all valid traceable words on the board. Deduplicated by word string."""
-    raise NotImplementedError("solver.find_words is not implemented yet")
+    trie = Trie.build(vocabulary)
+    return dfs_find_words(board, trie, MIN_LENGTH)
 
 
 def is_traceable(word: str, board: list[list[str]]) -> bool:
     """Return True if word can be traced on the board without reusing a cell."""
-    raise NotImplementedError("solver.is_traceable is not implemented yet")
+    trie = Trie.build([word])
+    return dfs_is_traceable(word, board, trie)

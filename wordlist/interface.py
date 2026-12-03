@@ -26,15 +26,34 @@ MAX_LENGTH: Final[int] = 16
 
 
 def load_list(path: str) -> list[str]:
-    """Load and clean the accepted word list from a file path."""
-    raise NotImplementedError("wordlist.load_list is not implemented yet")
+    """Load and clean the accepted word list from a file path.
+
+    Real I/O lives in :mod:`wordlist.loader`; this delegates here so that
+    only ``interface.py`` is imported across folders.
+    """
+    from .loader import load_list as _load_list
+
+    return _load_list(path)
 
 
 def clean(words: Iterable[str]) -> list[str]:
-    """Clean an iterable of raw words into a sorted, deduplicated list."""
-    raise NotImplementedError("wordlist.clean is not implemented yet")
+    """Clean an iterable of raw words into a sorted, deduplicated list.
+
+    Pure logic: lowercase, strip non-letters (keep a-z only), length 3-16
+    inclusive, deduplicate, sort. No filesystem access.
+    """
+    cleaned: set[str] = set()
+    for raw in words:
+        word = "".join(ch for ch in raw.lower() if "a" <= ch <= "z")
+        if MIN_LENGTH <= len(word) <= MAX_LENGTH:
+            cleaned.add(word)
+    return sorted(cleaned)
 
 
 def has_word(word: str, vocabulary: Collection[str]) -> bool:
-    """Return True if cleaned `word` is in `vocabulary`."""
-    raise NotImplementedError("wordlist.has_word is not implemented yet")
+    """Return True if cleaned `word` is in `vocabulary`.
+
+    O(1) membership check when ``vocabulary`` is a set. ``word`` must already
+    be cleaned (lowercase, letters only).
+    """
+    return word in vocabulary
