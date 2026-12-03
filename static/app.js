@@ -5,11 +5,18 @@ Calls the backend API (one brain function per flow) and shapes the DOM output.
 
 const API = "/api";
 
+const FALLBACK_BOARD = [
+  ["C", "A", "T", "E"],
+  ["R", "S", "T", "N"],
+  ["P", "L", "E", "A"],
+  ["T", "R", "E", "E"],
+];
+
 const state = {
   board: [],
   found: new Set(),        // set of accepted word strings
   score: 0,
-  currentPath: [],         // [(r,c), ...] for the word being built
+  currentPath: [],         // [{r,c}, ...] for the word being built
   allWords: [],            // [{word,path,score}, ...] from /api/solve
   showingAll: false,
 };
@@ -43,18 +50,18 @@ async function apiPost(path, body) {
 async function fetchBoard() {
   try {
     const data = await apiPost("/api/generate", {
-      target_min_words: 20,
+      target_min_words: 10,
       max_attempts: 1000,
     });
     if (data.error) {
-      showMessage("Could not generate a playable board. Try again.");
-      return null;
+      showMessage("Server couldn't build a board — using a starter board.", "warn");
+      return FALLBACK_BOARD;
     }
     return data.board;
   } catch (err) {
-    showMessage("Failed to reach the server. Is it running?");
+    showMessage("Can't reach the server — using a starter board.", "warn");
     console.error(err);
-    return null;
+    return FALLBACK_BOARD;
   }
 }
 
@@ -78,6 +85,8 @@ function renderBoard() {
     row.forEach((letter, c) => {
       const tile = document.createElement("div");
       tile.className = "tile";
+      tile.style.width = "64px";
+      tile.style.height = "64px";
       tile.textContent = letter;
       tile.dataset.r = r;
       tile.dataset.c = c;
@@ -123,14 +132,8 @@ function clearPathHighlight() {
 
 function highlightWord(word) {
   clearPathHighlight();
-  if (state.showingAll) {
-    const entry = state.allWords.find((e) => e.word === word);
-    if (entry) drawPath(entry.path);
-  } else {
-    // find the path from solve results if available, else from board trace
-    const entry = state.allWords.find((e) => e.word === word);
-    if (entry) drawPath(entry.path);
-  }
+  const entry = state.allWords.find((e) => e.word === word);
+  if (entry) drawPath(entry.path);
 }
 
 function drawPath(path) {
@@ -140,9 +143,10 @@ function drawPath(path) {
   });
 }
 
-function showMessage(text) {
+function showMessage(text, kind = "error") {
   messageEl.textContent = text;
-  setTimeout(() => { messageEl.textContent = ""; }, 2500);
+  messageEl.className = kind;
+  // Persistent: stays until next message or user action
 }
 
 // ---------- Word building (tap / drag) ----------
@@ -162,7 +166,6 @@ function extendCell(tile) {
   const last = state.currentPath[state.currentPath.length - 1];
   const r = +tile.dataset.r;
   const c = +tile.dataset.c;
-  // only extend to a neighbour not already used
   const used = state.currentPath.some((p) => p.r === r && p.c === c);
   if (used) return;
   const dr = Math.abs(r - last.r);
@@ -187,7 +190,7 @@ async function submitCurrent() {
 async function tryWord(candidate) {
   const cleaned = candidate.replace(/[^a-z]/gi, "").toLowerCase();
   if (!cleaned) {
-    showMessage("Enter a word.");
+    showMessage("Enter a word.", "error");
     return;
   }
   try {
@@ -197,12 +200,12 @@ async function tryWord(candidate) {
       state.score += cleaned.length;
       renderScore();
       renderFound();
-      showMessage(`+${cleaned.length} — "${cleaned.toUpperCase()}"`);
+      showMessage(`+${cleaned.length} — "${cleaned.toUpperCase()}"`, "ok");
     } else {
-      showMessage(failureMessage(data.reason, cleaned));
+      showMessage(failureMessage(data.reason, cleaned), "error");
     }
   } catch (err) {
-    showMessage("Validation failed. Is the server running?");
+    showMessage("Validation failed. Is the server running?", "error");
     console.error(err);
   }
 }
@@ -243,10 +246,6 @@ boardEl.addEventListener("mouseup", () => {
   if (isDragging) submitCurrent();
 });
 
-boardEl.addEventListener("mouseleave", () => {
-  // keep dragging across the board edge; only end on mouseup
-});
-
 newGameBtn.addEventListener("click", async () => {
   state.found = new Set();
   state.score = 0;
@@ -257,19 +256,17 @@ newGameBtn.addEventListener("click", async () => {
   clearPathHighlight();
   renderScore();
   renderFound();
-  showMessage("Generating board…");
+  showMessage("Generating board…", "info");
   const board = await fetchBoard();
-  if (board) {
-    state.board = board;
-    renderBoard();
-    renderScore();
-    showMessage("New game. Find words!");
-  }
+  state.board = board;
+  renderBoard();
+  renderScore();
+  showMessage("New game. Find words!", "ok");
 });
 
 revealAllBtn.addEventListener("click", async () => {
   if (!state.board || state.board.length === 0) {
-    showMessage("Start a new game first.");
+    showMessage("Start a new game first.", "error");
     return;
   }
   try {
@@ -278,9 +275,9 @@ revealAllBtn.addEventListener("click", async () => {
     state.showingAll = true;
     allWordsEl.style.display = "block";
     renderAll();
-    showMessage(`${state.allWords.length} words on this board.`);
+    showMessage(`${state.allWords.length} words on this board.`, "ok");
   } catch (err) {
-    showMessage("Could not reveal words. Is the server running?");
+    showMessage("Could not reveal words. Is the server running?", "error");
     console.error(err);
   }
 });
@@ -303,12 +300,10 @@ wordInput.addEventListener("keydown", (e) => {
 // ---------- Boot ----------
 
 document.addEventListener("DOMContentLoaded", async () => {
-  showMessage("Generating board…");
+  showMessage("Generating board…", "info");
   const board = await fetchBoard();
-  if (board) {
-    state.board = board;
-    renderBoard();
-    renderScore();
-    showMessage("New game. Find words!");
-  }
+  state.board = board;
+  renderBoard();
+  renderScore();
+  showMessage("New game. Find words!", "ok");
 });

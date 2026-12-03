@@ -5,8 +5,8 @@ body { font-family: system-ui, sans-serif; padding: 1rem; max-width: 420px; marg
 h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
 h3 { font-size: 1rem; margin: 1rem 0 0.5rem; color: #333; }
 
-#board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 1rem 0; }
-.tile { aspect-ratio: 1; background: #eef; border: 2px solid #333; border-radius: 0.5rem;
+#board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 1rem 0; min-height: 260px; }
+.tile { width: 64px; height: 64px; background: #eef; border: 2px solid #333; border-radius: 0.5rem;
   display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; text-transform: uppercase;
   user-select: none; cursor: pointer; }
 .tile.selected { background: #cfc; border-color: #0a0; }
@@ -15,7 +15,11 @@ h3 { font-size: 1rem; margin: 1rem 0 0.5rem; color: #333; }
 #controls { margin-bottom: 0.5rem; }
 #controls button { padding: 0.5rem 1rem; font-size: 1rem; margin-right: 0.5rem; cursor: pointer; }
 
-#message { margin: 0.5rem 0; color: #b00; min-height: 1.2rem; }
+#message { margin: 0.5rem 0; min-height: 1.2rem; font-weight: 600; padding: 0.5rem; border-radius: 0.4rem; }
+#message.error { background: #fdecea; color: #b00; border: 1px solid #f5c6c6; }
+#message.ok { background: #e8f5e9; color: #0a0; border: 1px solid #c8e6c9; }
+#message.warn { background: #fff3e0; color: #b26a00; border: 1px solid #ffe0b2; }
+#message.info { background: #e3f2fd; color: #0a4a8a; border: 1px solid #bbdefb; }
 
 #entry { margin: 0.5rem 0; display: flex; gap: 0.5rem; align-items: center; }
 #entry input { flex: 1; padding: 0.5rem; font-size: 1rem; }
@@ -35,5 +39,6 @@ h3 { font-size: 1rem; margin: 1rem 0 0.5rem; color: #333; }
 
 @media (max-width: 375px) {
   body { padding: 0.5rem; }
-  .tile { font-size: 1.2rem; }
+  .tile { width: 56px; height: 56px; font-size: 1.2rem; }
+  #board { min-height: 224px; }
 }
