@@ -29,6 +29,15 @@ except (FileNotFoundError, ValueError):
     )
 
 
+@app.after_request
+def no_cache(response):
+    """Stop browsers from caching HTML/JS/CSS so you always see the latest code."""
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 @app.route("/")
 def index():
     """Serve the frontend; fall back to a JSON status if the file is absent."""
