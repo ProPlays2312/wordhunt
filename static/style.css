@@ -1,44 +1,114 @@
-/* static/style.css — minimal, clean styles. Functionality matters more than polish. */
+/* static/style.css — clean, visible UI for Word Hunt */
 
 * { box-sizing: border-box; }
-body { font-family: system-ui, sans-serif; padding: 1rem; max-width: 420px; margin: 0 auto; }
-h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
-h3 { font-size: 1rem; margin: 1rem 0 0.5rem; color: #333; }
-
-#board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 1rem 0; min-height: 260px; }
-.tile { width: 64px; height: 64px; background: #eef; border: 2px solid #333; border-radius: 0.5rem;
-  display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; text-transform: uppercase;
-  user-select: none; cursor: pointer; }
-.tile.selected { background: #cfc; border-color: #0a0; }
-.tile.path { background: #ffd54f; border-color: #f57f17; }
-
-#controls { margin-bottom: 0.5rem; }
-#controls button { padding: 0.5rem 1rem; font-size: 1rem; margin-right: 0.5rem; cursor: pointer; }
-
-#message { margin: 0.5rem 0; min-height: 1.2rem; font-weight: 600; padding: 0.5rem; border-radius: 0.4rem; }
-#message.error { background: #fdecea; color: #b00; border: 1px solid #f5c6c6; }
-#message.ok { background: #e8f5e9; color: #0a0; border: 1px solid #c8e6c9; }
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding: 1rem;
+  max-width: 520px;
+  margin: 0 auto;
+  background: #fafafa;
+  color: #111;
+}
+header { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+h1 { font-size: 1.75rem; margin: 0; letter-spacing: -0.5px; }
+#message {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  min-height: 1.4rem;
+}
+#message.error { background: #fdecea; color: #b00020; border: 1px solid #f5c6c6; }
+#message.ok { background: #e8f5e9; color: #1b5e20; border: 1px solid #c8e6c9; }
 #message.warn { background: #fff3e0; color: #b26a00; border: 1px solid #ffe0b2; }
 #message.info { background: #e3f2fd; color: #0a4a8a; border: 1px solid #bbdefb; }
 
-#entry { margin: 0.5rem 0; display: flex; gap: 0.5rem; align-items: center; }
-#entry input { flex: 1; padding: 0.5rem; font-size: 1rem; }
-#entry button { padding: 0.5rem 1rem; cursor: pointer; }
+#board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.55rem;
+  margin: 0 0 1rem 0;
+  min-height: 320px;
+}
+.tile {
+  width: 100%;
+  aspect-ratio: 1;
+  background: #ffffff;
+  border: 3px solid #9e9e9e;
+  border-radius: 0.9rem;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #212121;
+  user-select: none;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+.tile:hover { border-color: #616161; background: #f5f5f5; }
+.tile.selected { background: #c8e6c9; border-color: #2e7d32; }
+.tile.path { background: #ffe082; border-color: #f57f17; }
 
-#score { font-weight: bold; font-size: 1.1rem; margin: 0.5rem 0; }
+.toolbar { margin-bottom: 0.75rem; }
+.toolbar button {
+  padding: 0.55rem 1rem;
+  font-size: 1rem;
+  margin-right: 0.5rem;
+  cursor: pointer;
+  border: 1px solid #9e9e9e;
+  border-radius: 0.6rem;
+  background: #fff;
+  transition: background 0.15s;
+}
+.toolbar button:hover { background: #f5f5f5; border-color: #616161; }
 
-#found-list { list-style: none; padding: 0; margin: 0.5rem 0; }
-#found-list li { padding: 0.3rem 0.5rem; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; cursor: pointer; }
-#found-list li:hover { background: #f5f5f5; }
-#found-list li .score { color: #666; font-size: 0.9rem; }
+.entry { margin: 0.5rem 0 1rem 0; display: flex; gap: 0.5rem; align-items: center; }
+.entry input {
+  flex: 1;
+  padding: 0.6rem 0.9rem;
+  font-size: 1.1rem;
+  border: 2px solid #9e9e9e;
+  border-radius: 0.6rem;
+  outline: none;
+}
+.entry input:focus { border-color: #2e7d32; }
+.entry button {
+  padding: 0.6rem 1.1rem;
+  font-size: 1rem;
+  cursor: pointer;
+  border: 1px solid #9e9e9e;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+.entry button:hover { background: #f5f5f5; }
 
-#all-list { list-style: none; padding: 0; margin: 0.5rem 0; }
-#all-list li { padding: 0.3rem 0.5rem; border-bottom: 1px solid #eee; font-size: 0.95rem; }
-#all-list li.found { color: #0a0; }
-#all-list li.missed { color: #999; }
+#score { font-size: 1.25rem; font-weight: 800; margin: 0.5rem 0 1rem 0; color: #2e7d32; }
+
+h3 { font-size: 1rem; margin: 1rem 0 0.5rem 0; color: #424242; }
+
+#found-list, #all-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+#found-list li, #all-list li {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  font-size: 1rem;
+}
+#found-list li:hover, #all-list li:hover { background: #f5f5f5; }
+#found-list li .score, #all-list li .score { color: #666; font-size: 0.9rem; font-weight: 600; }
+#all-list li.found { color: #1b5e20; font-weight: 600; }
+#all-list li.missed { color: #9e9e9e; }
 
 @media (max-width: 375px) {
-  body { padding: 0.5rem; }
-  .tile { width: 56px; height: 56px; font-size: 1.2rem; }
-  #board { min-height: 224px; }
+  body { padding: 0.6rem; }
+  .tile { font-size: 1.6rem; }
+  #board { min-height: 250px; gap: 0.45rem; }
 }

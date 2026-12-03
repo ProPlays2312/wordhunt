@@ -4,38 +4,39 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Word Hunt</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/static/style.css?v=2" />
 </head>
 <body>
   <div id="app">
-    <h1>Word Hunt</h1>
+    <header>
+      <h1>Word Hunt</h1>
+      <div id="message"></div>
+    </header>
 
     <div id="board"></div>
 
-    <div id="controls">
+    <div class="toolbar">
       <button id="new-game">New Game</button>
       <button id="reveal-all">Reveal All Words</button>
     </div>
 
-    <div id="message"></div>
-
-    <div id="entry">
+    <div class="entry">
       <input type="text" id="word-input" maxlength="16" placeholder="Type a word and press Enter" />
       <button id="submit-word">Submit</button>
     </div>
 
     <div id="score">Score: 0</div>
 
-    <div id="words">
+    <section id="words">
       <h3>Found words</h3>
       <ul id="found-list"></ul>
-    </div>
+    </section>
 
-    <div id="all-words" style="display:none;">
+    <section id="all-words" style="display:none;">
       <h3>All words on this board</h3>
       <ul id="all-list"></ul>
-    </div>
+    </section>
   </div>
-  <script src="app.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>
