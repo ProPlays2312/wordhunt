@@ -13,6 +13,8 @@ from letters.interface import random_board, random_letter
 from solver.interface import find_words, is_traceable
 from wordlist.interface import clean, has_word, load_list
 
+SMALL_VOCAB = {"cat", "dog", "bat"}
+
 
 def test_wordlist_clean():
     assert clean(["Cat", "dog!", "a", "123", "QUICK"]) == ["cat", "dog", "quick"]
@@ -120,14 +122,49 @@ def test_solver_is_traceable_rejects_wrap_around():
     assert is_traceable("BA", edges) is False
 
 
-def test_generator_make_board_not_implemented():
-    with pytest.raises(NotImplementedError):
-        make_board()
+def test_generator_make_board_shape_and_vowel_guard():
+    board = make_board()
+    assert len(board) == 4
+    assert all(len(row) == 4 for row in board)
+    vowel_count = sum(cell in "AEIOU" for row in board for cell in row)
+    assert 3 <= vowel_count <= 7
+    assert all(cell != "Q" for row in board for cell in row)
 
 
-def test_generator_generate_board_not_implemented():
-    with pytest.raises(NotImplementedError):
-        generate_board(10, 100, lambda b, v: [])
+def test_generator_should_keep():
+    solver_find_words = find_words
+    bound = lambda b, v: solver_find_words(b, SMALL_VOCAB)
+    board = [
+        ["C", "A", "T", "X"],
+        ["D", "O", "G", "X"],
+        ["B", "A", "T", "X"],
+        ["X", "X", "X", "X"],
+    ]
+    # CAT, DOG, BAT are all traceable -> 3 words found.
+    assert should_keep(board, bound, 1) is True
+    assert should_keep(board, bound, 3) is True
+    assert should_keep(board, bound, 4) is False
+
+
+def test_generator_generate_board_respects_attempt_cap():
+    calls = {"n": 0}
+
+    def find_words(board, vocab):
+        calls["n"] += 1
+        return [{"word": "w", "path": [], "score": 1}]
+
+    # Target of 1 is met on the first attempt.
+    calls["n"] = 0
+    board = generate_board(1, 3, find_words)
+    assert board is not None
+    assert len(board) == 4 and all(len(row) == 4 for row in board)
+    assert calls["n"] == 1
+
+    # Target of 5 can never be met (stub returns 1 word) -> None after cap.
+    calls["n"] = 0
+    board = generate_board(5, 4, find_words)
+    assert board is None
+    assert calls["n"] == 4
 
 
 def test_letters_random_letter_returns_valid_weighted_letter():

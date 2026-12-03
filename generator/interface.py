@@ -3,6 +3,7 @@
 Public interface (contract):
     make_board() -> list[list[str]]
         Build a single 4x4 board using frequency-weighted letters with a vowel guard.
+        Use letters.weights.random_board().
 
     should_keep(board: list[list[str]], find_words, target_min_words: int) -> bool
         Solve the board and return True if it contains at least target_min_words valid words.
@@ -17,11 +18,28 @@ Only interface.py is imported across folders.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
+
+from letters.weights import random_board
+from wordlist.interface import load_list
+
+# Default vocabulary, loaded once at module level from a bundled ENABLE file.
+# Falls back to an empty set if the bundled list is missing so the module stays
+# importable in any environment; callers can bind find_words to their own
+# vocabulary via a lambda for deterministic tests.
+_DEFAULT_VOCAB_PATH = str(
+    Path(__file__).resolve().parent.parent / "wordlist" / "enable.txt"
+)
+
+try:
+    DEFAULT_VOCABULARY: set[str] = set(load_list(_DEFAULT_VOCAB_PATH))
+except (FileNotFoundError, ValueError):
+    DEFAULT_VOCABULARY = set()
 
 
 def make_board() -> list[list[str]]:
     """Build one 4x4 board with weighted letters and a vowel guard (3-7 vowels)."""
-    raise NotImplementedError("generator.make_board is not implemented yet")
+    return random_board()
 
 
 def should_keep(
@@ -30,7 +48,8 @@ def should_keep(
     target_min_words: int,
 ) -> bool:
     """Return True if board yields at least target_min_words valid words."""
-    raise NotImplementedError("generator.should_keep is not implemented yet")
+    found = find_words(board, DEFAULT_VOCABULARY)
+    return len(found) >= target_min_words
 
 
 def generate_board(
@@ -39,4 +58,8 @@ def generate_board(
     find_words: Callable[[list[list[str]], object], list[dict]],
 ) -> list[list[str]] | None:
     """Generate boards until one meets the word-count target or attempts are exhausted."""
-    raise NotImplementedError("generator.generate_board is not implemented yet")
+    for _ in range(max_attempts):
+        board = make_board()
+        if should_keep(board, find_words, target_min_words):
+            return board
+    return None
