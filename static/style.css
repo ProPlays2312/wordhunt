@@ -1,0 +1,10 @@
+/* static/style.css — minimal, clean styles. Functionality matters more than polish. */
+
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; padding: 1rem; max-width: 420px; margin: 0 auto; }
+#board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 1rem 0; }
+.tile { aspect-ratio: 1; background: #eef; border: 2px solid #333; border-radius: 0.5rem;
+  display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; text-transform: uppercase; }
+.tile.selected { background: #cfc; }
+#message { margin: 0.5rem 0; color: #b00; }
+#words { margin-top: 1rem; }
