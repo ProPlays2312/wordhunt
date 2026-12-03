@@ -14,6 +14,9 @@ def test_index_serves_html():
     res = client.get("/")
     assert res.status_code == 200
     assert b"Word Hunt" in res.data
+    assert b'id="timer"' in res.data
+    assert b'id="best-score"' in res.data
+    assert b'id="toggle-timer"' in res.data
 
 
 def test_api_generate_and_solve_and_validate(monkeypatch):

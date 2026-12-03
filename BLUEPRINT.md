@@ -26,9 +26,9 @@ A word-search engine takes a 4x4 letter grid plus a word list and returns every 
 
 | Concern | Decision | Choice | Wrapped by module | Exit path | Verified (date/source) |
 |---|---|---|---|---|---|
-| Word list | build (library-free) | ENABLE list, bundled static file | `wordlist/` | plain text file; swap any word list | 2026-12-03, ENABLE public domain |
-| Hosting | buy | GitHub Pages or Netlify (static) | none (deployment config) | standard static-site provider | 2026-12-03 |
-| DOM rendering / UI | build | vanilla JS + HTML/CSS, no framework | `ui/` | plain DOM API; swap any framework | n/a |
+| Word list | build (library-free) | Online `en_50k.txt` ∩ `enable1.txt` (32,092 words, 3–16 letters) | `wordlist/` | swap URLs or local file | 2026-12-03, online fetch + ENABLE1 |
+| Hosting | buy | Flask backend + vanilla static frontend | `app.py`, `static/` | standard WSGI / Python host | 2026-12-03 |
+| DOM rendering / UI | build | vanilla JS + HTML/CSS, no framework | `static/` | plain DOM API; swap any framework | n/a |
 
 ## 4. Flows (max 1-3 for v1)
 
@@ -56,40 +56,42 @@ A word-search engine takes a 4x4 letter grid plus a word list and returns every 
 
 ```
 word-hunt/
-  index.html            # entry layer: DOM wiring, no business rules
-  app.js                # entry layer: event handlers, calls one brain function per flow
+  app.py                # entry layer: Flask routes, API validation, no business rules
+  static/
+    index.html          # frontend HTML shell
+    app.js              # frontend entry layer: DOM wiring, tap/drag, API calls
+    style.css           # responsive 4x4 grid + path highlight styles
   brain/
-    solve.js            # solve(board) — one function for Flow 1
-    generate.js         # generateBoard(target, cap) — one function for Flow 2
-    validate.js         # validateWord(candidate, board, found) — one function for Flow 3
+    solve.py            # solve(board, vocabulary) — Flow 1
+    generate.py         # generate_board(target, cap, find_words) — Flow 2
+    validate.py         # validate_word(candidate, board, found, vocabulary) — Flow 3
   solver/
-    interface.js        # findWords(board), isTraceable(word, board)
-    trie.js             # Trie: insert, hasWord, hasPrefix
-    dfs.js              # DFS with visited set + backtracking
+    interface.py        # find_words(board, vocabulary), is_traceable(word, board)
+    trie.py             # Trie: insert, has_word, has_prefix (cached for frozenset)
+    dfs.py              # DFS with visited set + backtracking
   generator/
-    interface.js        # makeBoard(), shouldKeep(board, target)
-    board.js            # 4x4 grid representation
+    interface.py        # make_board(), should_keep(board, find_words, target), generate_board(...)
+    board.py            # 4x4 grid representation
   letters/
-    interface.js        # randomLetter()
-    weights.js          # English-frequency table, vowel guard
+    interface.py        # random_letter(), random_board()
+    weights.py          # English-frequency table, 3–7 vowel guard, Q excluded
   wordlist/
-    interface.js        # loadList(), clean(words), hasWord(word)
-    loader.js           # fetch + clean (lowercase, letters only, 3-16, dedupe)
-  ui/
-    interface.js        # renderGrid(board), showWord(word), showMessage(msg)
-    grid.js             # tile rendering, tap/drag handlers
-    list.js             # found-words list, running total, reveal-all
+    interface.py        # load_list(path), load_online_vocabulary(...), clean(words), has_word(...)
+    loader.py           # file + cached HTTP(S) fetcher
+  tests/
+    test_interfaces.py  # interface tests per module
+    test_app.py         # Flask API + frontend wiring + URL loader tests
 ```
 
 | Module | Hides this decision | Public interface (names only) | Likely replaced by |
 |---|---|---|---|
-| `solver/` | search algorithm + data structure | `findWords`, `isTraceable` | brute-force list scan, different pruning |
-| `generator/` | board quality policy + retry loop | `makeBoard`, `shouldKeep` | different target metric, no vowel guard |
-| `letters/` | letter distribution + vowel policy | `randomLetter` | uniform random, bigram-aware generator |
-| `wordlist/` | list source + cleaning rules | `loadList`, `clean`, `hasWord` | another word list, server-side API |
-| `ui/` | DOM + input modality | `renderGrid`, `showWord`, `showMessage` | canvas/WebGL, mobile-native UI |
+| `solver/` | search algorithm + data structure | `find_words`, `is_traceable` | brute-force list scan, different pruning |
+| `generator/` | board quality policy + retry loop | `make_board`, `should_keep`, `generate_board` | different target metric, no vowel guard |
+| `letters/` | letter distribution + vowel policy | `random_letter`, `random_board` | uniform random, bigram-aware generator |
+| `wordlist/` | list source + cleaning rules | `load_list`, `load_online_vocabulary`, `clean`, `has_word` | another word list, local dictionary |
+| `static/` | DOM + input modality | `index.html`, `app.js`, `style.css` | canvas/WebGL, mobile-native UI |
 
-Dependency rule: `app.js` (entry) → `brain/` → `solver/`/`generator/`/`wordlist/`/`letters/`/`ui/`. Only `interface.js` files are imported across folders. Nothing imports a module's internals.
+Dependency rule: `app.py` / `static/app.js` (entry) → `brain/` → `solver/`/`generator/`/`wordlist/`/`letters/`. Only `interface.py` files are imported across folders. Nothing imports a module's internals.
 
 ## 6. Build order (walking skeleton first)
 
@@ -104,23 +106,22 @@ Dependency rule: `app.js` (entry) → `brain/` → `solver/`/`generator/`/`wordl
 
 ## 7. "v1 done" checklist
 
-- [ ] Core flow works end to end: generate board → solve → play → validate → score, on real (not mocked) infrastructure
-- [ ] Each module has a test through its `interface.js`
-- [ ] I can explain every module in one minute
-- [ ] Protected items in place: input validation, no silent failure, attempt cap
-- [ ] This blueprint matches the code
+- [x] Core flow works end to end: generate board → solve → play → validate → score, on real (not mocked) infrastructure
+- [x] Each module has a test through its `interface.py`
+- [x] Protected items in place: input validation, no silent failure, attempt cap
+- [x] This blueprint matches the code
 
 ## 8. DLC backlog
 
-| Feature | Trigger to add | Shape (new flow / new module) | Touches core internals? |
+| Feature | Status | Shape (new flow / new module) | Touches core internals? |
 |---|---|---|---|
-| 3-minute timer mode | core play feels complete; demo needs game pressure | new flow in `brain/timer.js` + UI | no |
-| Best score (localStorage) | players ask to beat their own score | new flow, `storage/` module | no |
-| Difficulty labels (Easy/Medium/Hard) | 1,000-board calibration shows a clear distribution | new function in `generator/` | no |
-| Path visualization | demo needs to show a word's route | new function in `ui/` | no |
-| Phone-responsive layout | tested below ~375 px and cramped | CSS only, `ui/` | no |
-| Deploy to GitHub Pages / Netlify | ready to share a live link | deployment config only | no |
-| Benchmark: trie vs brute force | want to show solver speedup | standalone script, no core change | no |
+| 3-minute timer mode | Done | countdown timer + toggle + auto-reveal in `static/` | no |
+| Best score (localStorage) | Done | `wordHuntBestScore` persistence in `static/app.js` | no |
+| Difficulty labels (Easy/Medium/Hard) | Backlog | new function in `generator/` | no |
+| Path visualization | Done | click any found or missed word to highlight route | no |
+| Phone-responsive layout | Done | CSS media query in `static/style.css` | no |
+| Deploy to GitHub Pages / Netlify | Backlog | deployment config only | no |
+| Benchmark: trie vs brute force | Backlog | standalone script, no core change | no |
 
 ## 9. Risks and open questions
 

@@ -4,6 +4,8 @@ Calls the backend API (one brain function per flow) and shapes the DOM output.
 */
 
 const API = "/api";
+const ROUND_SECONDS = 180;
+const BEST_SCORE_KEY = "wordHuntBestScore";
 
 const FALLBACK_BOARD = [
   ["C", "A", "T", "E"],
@@ -12,25 +14,54 @@ const FALLBACK_BOARD = [
   ["T", "R", "E", "E"],
 ];
 
+function loadBestScore() {
+  try {
+    const val = parseInt(localStorage.getItem(BEST_SCORE_KEY) || "0", 10);
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestScore(score) {
+  try {
+    localStorage.setItem(BEST_SCORE_KEY, String(score));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const state = {
   board: [],
   found: new Set(),        // set of accepted word strings
   score: 0,
+  bestScore: loadBestScore(),
   currentPath: [],         // [{r,c}, ...] for the word being built
   allWords: [],            // [{word,path,score}, ...] from /api/solve
   showingAll: false,
+  timerEnabled: true,
+  timerStarted: false,
+  secondsLeft: ROUND_SECONDS,
+  timerId: null,
+  roundOver: false,
 };
 
 // DOM refs
 const boardEl = document.getElementById("board");
 const messageEl = document.getElementById("message");
 const scoreEl = document.getElementById("score");
+const bestScoreEl = document.getElementById("best-score");
+const timerEl = document.getElementById("timer");
 const currentWordEl = document.getElementById("current-word");
 const foundListEl = document.getElementById("found-list");
+const foundCountEl = document.getElementById("found-count");
+const foundEmptyEl = document.getElementById("found-empty");
 const allListEl = document.getElementById("all-list");
+const allCountEl = document.getElementById("all-count");
 const allWordsEl = document.getElementById("all-words");
 const wordInput = document.getElementById("word-input");
 const newGameBtn = document.getElementById("new-game");
+const toggleTimerBtn = document.getElementById("toggle-timer");
 const revealAllBtn = document.getElementById("reveal-all");
 const submitWordBtn = document.getElementById("submit-word");
 
@@ -95,18 +126,78 @@ function renderBoard() {
 }
 
 function renderScore() {
-  scoreEl.textContent = `Score: ${state.score}`;
+  scoreEl.textContent = String(state.score);
+  if (bestScoreEl) {
+    bestScoreEl.textContent = String(state.bestScore);
+  }
+}
+
+function formatTime(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function renderTimer() {
+  if (!timerEl) return;
+  if (!state.timerEnabled) {
+    timerEl.textContent = "∞";
+    timerEl.className = "timer off";
+    return;
+  }
+  timerEl.textContent = formatTime(state.secondsLeft);
+  timerEl.className = state.secondsLeft <= 20 ? "timer low" : "timer";
+}
+
+function stopTimer() {
+  if (state.timerId !== null) {
+    clearInterval(state.timerId);
+    state.timerId = null;
+  }
+}
+
+function startTimer() {
+  stopTimer();
+  renderTimer();
+  if (!state.timerEnabled || !state.timerStarted || state.roundOver) return;
+  state.timerId = setInterval(() => {
+    if (state.secondsLeft <= 1) {
+      state.secondsLeft = 0;
+      renderTimer();
+      endRound();
+      return;
+    }
+    state.secondsLeft -= 1;
+    renderTimer();
+  }, 1000);
+}
+
+function startTimerIfNeeded() {
+  if (state.timerStarted || state.roundOver) return;
+  state.timerStarted = true;
+  startTimer();
+}
+
+async function endRound() {
+  stopTimer();
+  state.roundOver = true;
+  clearSelection();
+  wordInput.disabled = true;
+  submitWordBtn.disabled = true;
+  await revealAllWords(`Time's up! Final score: ${state.score}.`);
 }
 
 function renderCurrentWord() {
   if (!currentWordEl) return;
   const word = currentWord();
-  currentWordEl.textContent = word ? `Building: ${word.toUpperCase()}` : "";
+  currentWordEl.textContent = word ? word.toUpperCase() : "—";
   currentWordEl.classList.toggle("has-word", !!word);
 }
 
 function renderFound() {
   foundListEl.innerHTML = "";
+  if (foundCountEl) foundCountEl.textContent = String(state.found.size);
+  if (foundEmptyEl) foundEmptyEl.style.display = state.found.size === 0 ? "block" : "none";
   for (const word of state.found) {
     const li = document.createElement("li");
     li.className = "found-item";
@@ -129,6 +220,7 @@ function renderFound() {
 
 function renderAll() {
   allListEl.innerHTML = "";
+  if (allCountEl) allCountEl.textContent = String(state.allWords.length);
   const foundSet = state.found;
   for (const entry of state.allWords) {
     const li = document.createElement("li");
@@ -147,8 +239,16 @@ function clearPathHighlight() {
   });
 }
 
-function highlightWord(word) {
+async function highlightWord(word) {
   clearPathHighlight();
+  if (state.allWords.length === 0 && state.board.length > 0) {
+    try {
+      const data = await solveBoard();
+      state.allWords = data.words || [];
+    } catch {
+      return;
+    }
+  }
   const entry = state.allWords.find((e) => e.word === word);
   if (entry) drawPath(entry.path);
 }
@@ -177,34 +277,47 @@ function hideMessage() {
 // ---------- Word building (tap / drag) ----------
 
 let isDragging = false;
+let dragMoved = false;
+let pointerDownTile = null;
+let pathWasEmptyOnDown = true;
 
 function getTileEl(r, c) {
   return boardEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
 }
 
-function startCell(tile) {
-  if (isDragging) return;
+function selectTile(tile) {
   const r = +tile.dataset.r;
   const c = +tile.dataset.c;
   state.currentPath = [{ r, c }];
+  document.querySelectorAll(".tile.selected").forEach((t) => t.classList.remove("selected"));
   tile.classList.add("selected");
   renderCurrentWord();
 }
 
+function popLastTile() {
+  if (state.currentPath.length === 0) return;
+  const removed = state.currentPath.pop();
+  const tile = getTileEl(removed.r, removed.c);
+  if (tile) tile.classList.remove("selected");
+  renderCurrentWord();
+}
+
 function extendCell(tile) {
-  if (!isDragging || state.currentPath.length === 0) return;
+  if (state.currentPath.length === 0) return false;
   const last = state.currentPath[state.currentPath.length - 1];
   const r = +tile.dataset.r;
   const c = +tile.dataset.c;
   const used = state.currentPath.some((p) => p.r === r && p.c === c);
-  if (used) return;
+  if (used) return false;
   const dr = Math.abs(r - last.r);
   const dc = Math.abs(c - last.c);
   if (dr <= 1 && dc <= 1) {
     state.currentPath.push({ r, c });
     tile.classList.add("selected");
     renderCurrentWord();
+    return true;
   }
+  return false;
 }
 
 function currentWord() {
@@ -219,6 +332,11 @@ async function submitCurrent() {
 }
 
 async function tryWord(candidate) {
+  if (state.roundOver) {
+    showMessage("Round over! Start a New Game to play again.", "warn");
+    return;
+  }
+  startTimerIfNeeded();
   const cleaned = candidate.replace(/[^a-z]/gi, "").toLowerCase();
   if (!cleaned) {
     showMessage("Enter a word.", "error");
@@ -230,6 +348,10 @@ async function tryWord(candidate) {
     if (data.accepted) {
       state.found.add(cleaned);
       state.score += cleaned.length;
+      if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        saveBestScore(state.bestScore);
+      }
       renderScore();
       renderFound();
       showMessage(`+${cleaned.length} — "${cleaned.toUpperCase()}"`, "ok");
@@ -262,82 +384,168 @@ function clearSelection() {
 
 // ---------- Event wiring ----------
 
-boardEl.addEventListener("mousedown", (e) => {
+boardEl.addEventListener("pointerdown", (e) => {
+  if (state.roundOver) return;
   const tile = e.target.closest(".tile");
   if (!tile) return;
+  e.preventDefault();
+  startTimerIfNeeded();
   isDragging = true;
-  startCell(tile);
+  dragMoved = false;
+  pointerDownTile = tile;
+  pathWasEmptyOnDown = state.currentPath.length === 0;
+  if (pathWasEmptyOnDown) {
+    selectTile(tile);
+  }
 });
 
-boardEl.addEventListener("mouseover", (e) => {
-  const tile = e.target.closest(".tile");
-  if (!tile) return;
-  extendCell(tile);
+boardEl.addEventListener("pointermove", (e) => {
+  if (!isDragging) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const tile = el && el.closest(".tile");
+  if (!tile || tile === pointerDownTile) return;
+  if (!dragMoved && !pathWasEmptyOnDown) {
+    selectTile(pointerDownTile);
+  }
+  if (extendCell(tile)) {
+    dragMoved = true;
+  }
 });
 
-document.addEventListener("mouseup", () => {
-  if (isDragging) submitCurrent();
+document.addEventListener("pointerup", () => {
+  if (!isDragging) return;
+  const tile = pointerDownTile;
+  const moved = dragMoved;
+  const wasEmpty = pathWasEmptyOnDown;
+  isDragging = false;
+  dragMoved = false;
+  pointerDownTile = null;
+
+  if (moved) {
+    submitCurrent();
+    return;
+  }
+
+  // Single click/tap on a tile: build word step-by-step.
+  if (!tile || wasEmpty) return;
+
+  const r = +tile.dataset.r;
+  const c = +tile.dataset.c;
+  const last = state.currentPath[state.currentPath.length - 1];
+  if (last && last.r === r && last.c === c) {
+    popLastTile();
+  } else if (!extendCell(tile)) {
+    // Non-adjacent or already-used tile starts a fresh selection.
+    selectTile(tile);
+  }
 });
 
-newGameBtn.addEventListener("click", async () => {
-  state.found = new Set();
-  state.score = 0;
-  state.allWords = [];
-  state.showingAll = false;
-  allWordsEl.style.display = "none";
-  clearSelection();
-  clearPathHighlight();
-  renderScore();
-  renderFound();
-  showMessage("Generating board…", "info");
-  const board = await fetchBoard();
-  state.board = board;
-  renderBoard();
-  renderScore();
-  showMessage("New game. Find words!", "ok");
+document.addEventListener("pointercancel", () => {
+  if (isDragging) clearSelection();
 });
 
-revealAllBtn.addEventListener("click", async () => {
+async function revealAllWords(prefixMsg = null) {
   if (!state.board || state.board.length === 0) {
     showMessage("Start a new game first.", "error");
     return;
   }
   try {
-    const data = await solveBoard();
-    state.allWords = data.words || [];
+    if (state.allWords.length === 0) {
+      const data = await solveBoard();
+      state.allWords = data.words || [];
+    }
     state.showingAll = true;
     allWordsEl.style.display = "block";
     renderAll();
-    showMessage(`${state.allWords.length} words on this board.`, "ok");
+    const countMsg = `${state.allWords.length} words on this board.`;
+    showMessage(prefixMsg ? `${prefixMsg} ${countMsg}` : countMsg, "ok");
   } catch (err) {
     showMessage("Could not reveal words. Is the server running?", "error");
     console.error(err);
   }
-});
+}
 
-submitWordBtn.addEventListener("click", () => {
-  const word = wordInput.value.trim();
-  wordInput.value = "";
-  tryWord(word);
-});
-
-wordInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    const word = wordInput.value.trim();
-    wordInput.value = "";
-    tryWord(word);
-  }
-});
-
-// ---------- Boot ----------
-
-document.addEventListener("DOMContentLoaded", async () => {
+async function startNewGame() {
+  stopTimer();
+  state.found = new Set();
+  state.score = 0;
+  state.allWords = [];
+  state.showingAll = false;
+  state.roundOver = false;
+  state.timerStarted = false;
+  state.secondsLeft = ROUND_SECONDS;
+  wordInput.disabled = false;
+  submitWordBtn.disabled = false;
+  allWordsEl.style.display = "none";
+  clearSelection();
+  clearPathHighlight();
+  renderScore();
+  renderFound();
+  renderTimer();
   showMessage("Generating board…", "info");
   const board = await fetchBoard();
   state.board = board;
   renderBoard();
   renderScore();
   renderCurrentWord();
-  showMessage("New game. Find words!", "ok");
+  showMessage("New game. Press a letter to start the timer!", "ok");
+}
+
+newGameBtn.addEventListener("click", startNewGame);
+
+if (toggleTimerBtn) {
+  toggleTimerBtn.addEventListener("click", () => {
+    state.timerEnabled = !state.timerEnabled;
+    toggleTimerBtn.textContent = state.timerEnabled ? "Timer: On" : "Timer: Off";
+    if (state.timerEnabled) {
+      startTimer();
+    } else {
+      stopTimer();
+      renderTimer();
+    }
+  });
+}
+
+revealAllBtn.addEventListener("click", () => revealAllWords());
+
+submitWordBtn.addEventListener("click", () => {
+  const word = wordInput.value.trim();
+  if (word) {
+    wordInput.value = "";
+    tryWord(word);
+  } else if (state.currentPath.length > 0) {
+    submitCurrent();
+  }
 });
+
+wordInput.addEventListener("input", () => {
+  if (wordInput.value.trim().length > 0) {
+    startTimerIfNeeded();
+  }
+});
+
+wordInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const word = wordInput.value.trim();
+    if (word) {
+      wordInput.value = "";
+      tryWord(word);
+    } else if (state.currentPath.length > 0) {
+      submitCurrent();
+    }
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.currentPath.length > 0) {
+    clearSelection();
+  } else if (e.key === "Enter" && document.activeElement !== wordInput && state.currentPath.length > 0) {
+    e.preventDefault();
+    submitCurrent();
+  }
+});
+
+// ---------- Boot ----------
+
+document.addEventListener("DOMContentLoaded", startNewGame);
