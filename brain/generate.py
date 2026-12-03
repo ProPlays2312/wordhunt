@@ -5,7 +5,7 @@ One function per flow. No SQL, no HTTP details, no vendor SDK calls.
 
 from __future__ import annotations
 
-from generator.interface import generate_board
+from generator.interface import generate_board as _generate_board
 
 
 def generate_board(target_min_words: int, max_attempts: int, find_words) -> list[list[str]] | None:
@@ -13,4 +13,4 @@ def generate_board(target_min_words: int, max_attempts: int, find_words) -> list
 
     Entry point for Flow 2. Delegates to generator.generate_board.
     """
-    raise NotImplementedError("brain.generate.generate_board is not implemented yet")
+    return _generate_board(target_min_words, max_attempts, find_words)

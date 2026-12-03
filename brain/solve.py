@@ -13,4 +13,4 @@ def solve(board: list[list[str]], vocabulary) -> list[dict]:
 
     Entry point for Flow 1. Delegates to solver.find_words.
     """
-    raise NotImplementedError("brain.solve.solve is not implemented yet")
+    return find_words(board, vocabulary)
