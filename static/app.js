@@ -25,6 +25,7 @@ const state = {
 const boardEl = document.getElementById("board");
 const messageEl = document.getElementById("message");
 const scoreEl = document.getElementById("score");
+const currentWordEl = document.getElementById("current-word");
 const foundListEl = document.getElementById("found-list");
 const allListEl = document.getElementById("all-list");
 const allWordsEl = document.getElementById("all-words");
@@ -50,7 +51,7 @@ async function apiPost(path, body) {
 async function fetchBoard() {
   try {
     const data = await apiPost("/api/generate", {
-      target_min_words: 10,
+      target_min_words: 8,
       max_attempts: 1000,
     });
     if (data.error) {
@@ -99,17 +100,31 @@ function renderScore() {
   scoreEl.textContent = `Score: ${state.score}`;
 }
 
+function renderCurrentWord() {
+  if (!currentWordEl) return;
+  const word = currentWord();
+  currentWordEl.textContent = word ? `Building: ${word.toUpperCase()}` : "";
+  currentWordEl.classList.toggle("has-word", !!word);
+}
+
 function renderFound() {
   foundListEl.innerHTML = "";
   for (const word of state.found) {
     const li = document.createElement("li");
-    li.textContent = word.toUpperCase();
+    li.className = "found-item";
     li.dataset.word = word;
     li.addEventListener("click", () => highlightWord(word));
+
     const span = document.createElement("span");
-    span.className = "score";
-    span.textContent = word.length;
+    span.className = "word-text";
+    span.textContent = word.toUpperCase();
+
+    const scoreSpan = document.createElement("span");
+    scoreSpan.className = "score-badge";
+    scoreSpan.textContent = `+${word.length}`;
+
     li.appendChild(span);
+    li.appendChild(scoreSpan);
     foundListEl.appendChild(li);
   }
 }
@@ -119,8 +134,8 @@ function renderAll() {
   const foundSet = state.found;
   for (const entry of state.allWords) {
     const li = document.createElement("li");
-    li.textContent = entry.word.toUpperCase();
     li.className = foundSet.has(entry.word) ? "found" : "missed";
+    li.textContent = entry.word.toUpperCase();
     li.addEventListener("click", () => highlightWord(entry.word));
     allListEl.appendChild(li);
   }
@@ -128,6 +143,10 @@ function renderAll() {
 
 function clearPathHighlight() {
   document.querySelectorAll(".tile.path").forEach((t) => t.classList.remove("path"));
+  document.querySelectorAll(".tile.numbered").forEach((t) => {
+    t.classList.remove("numbered");
+    t.removeAttribute("data-step");
+  });
 }
 
 function highlightWord(word) {
@@ -137,21 +156,33 @@ function highlightWord(word) {
 }
 
 function drawPath(path) {
-  path.forEach(([r, c]) => {
+  path.forEach(([r, c], i) => {
     const tile = boardEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
-    if (tile) tile.classList.add("path");
+    if (tile) {
+      tile.classList.add("path");
+      tile.dataset.step = i + 1;
+      tile.classList.add("numbered");
+    }
   });
 }
 
 function showMessage(text, kind = "error") {
   messageEl.textContent = text;
   messageEl.className = kind;
-  // Persistent: stays until next message or user action
+  messageEl.style.display = "block";
+}
+
+function hideMessage() {
+  messageEl.style.display = "none";
 }
 
 // ---------- Word building (tap / drag) ----------
 
 let isDragging = false;
+
+function getTileEl(r, c) {
+  return boardEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
+}
 
 function startCell(tile) {
   if (isDragging) return;
@@ -159,6 +190,7 @@ function startCell(tile) {
   const c = +tile.dataset.c;
   state.currentPath = [{ r, c }];
   tile.classList.add("selected");
+  renderCurrentWord();
 }
 
 function extendCell(tile) {
@@ -173,6 +205,7 @@ function extendCell(tile) {
   if (dr <= 1 && dc <= 1) {
     state.currentPath.push({ r, c });
     tile.classList.add("selected");
+    renderCurrentWord();
   }
 }
 
@@ -193,6 +226,7 @@ async function tryWord(candidate) {
     showMessage("Enter a word.", "error");
     return;
   }
+  hideMessage();
   try {
     const data = await validateWord(cleaned);
     if (data.accepted) {
@@ -225,6 +259,7 @@ function clearSelection() {
   state.currentPath = [];
   document.querySelectorAll(".tile.selected").forEach((t) => t.classList.remove("selected"));
   isDragging = false;
+  renderCurrentWord();
 }
 
 // ---------- Event wiring ----------
@@ -305,5 +340,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   state.board = board;
   renderBoard();
   renderScore();
+  renderCurrentWord();
   showMessage("New game. Find words!", "ok");
 });
