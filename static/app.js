@@ -222,7 +222,10 @@ function renderAll() {
   allListEl.innerHTML = "";
   if (allCountEl) allCountEl.textContent = String(state.allWords.length);
   const foundSet = state.found;
-  for (const entry of state.allWords) {
+  const sorted = [...state.allWords].sort(
+    (a, b) => b.word.length - a.word.length || a.word.localeCompare(b.word)
+  );
+  for (const entry of sorted) {
     const li = document.createElement("li");
     li.className = foundSet.has(entry.word) ? "found" : "missed";
     li.textContent = entry.word.toUpperCase();
@@ -286,6 +289,7 @@ function getTileEl(r, c) {
 }
 
 function selectTile(tile) {
+  clearPathHighlight();
   const r = +tile.dataset.r;
   const c = +tile.dataset.c;
   state.currentPath = [{ r, c }];
@@ -465,7 +469,12 @@ async function revealAllWords(prefixMsg = null) {
   }
 }
 
+let isGenerating = false;
+
 async function startNewGame() {
+  if (isGenerating) return;
+  isGenerating = true;
+  newGameBtn.disabled = true;
   stopTimer();
   state.found = new Set();
   state.score = 0;
@@ -483,12 +492,17 @@ async function startNewGame() {
   renderFound();
   renderTimer();
   showMessage("Generating board…", "info");
-  const board = await fetchBoard();
-  state.board = board;
-  renderBoard();
-  renderScore();
-  renderCurrentWord();
-  showMessage("New game. Press a letter to start the timer!", "ok");
+  try {
+    const board = await fetchBoard();
+    state.board = board;
+    renderBoard();
+    renderScore();
+    renderCurrentWord();
+    showMessage("New game. Press a letter to start the timer!", "ok");
+  } finally {
+    isGenerating = false;
+    newGameBtn.disabled = false;
+  }
 }
 
 newGameBtn.addEventListener("click", startNewGame);

@@ -46,5 +46,4 @@ def find_words(
 
 def is_traceable(word: str, board: list[list[str]]) -> bool:
     """Return True if word can be traced on the board without reusing a cell."""
-    trie = Trie.build([word])
-    return dfs_is_traceable(word, board, trie)
+    return dfs_is_traceable(word, board)

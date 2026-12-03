@@ -75,9 +75,12 @@ def test_api_generate_and_solve_and_validate(monkeypatch):
 def test_api_error_handling():
     client = app.test_client()
     assert client.post("/api/solve", json={}).status_code == 400
+    assert client.post("/api/solve", json={"board": [["A"], ["B", "C"]]}).status_code == 400
+    assert client.post("/api/solve", json={"board": "bad"}).status_code == 400
     assert client.post("/api/generate", json={}).status_code == 400
     assert client.post("/api/generate", json={"target_min_words": "x", "max_attempts": 1}).status_code == 400
     assert client.post("/api/validate", json={}).status_code == 400
+    assert client.post("/api/validate", json={"candidate": "cat", "board": [[1, 2]]}).status_code == 400
 
 
 def test_frontend_js_uses_valid_api_paths():

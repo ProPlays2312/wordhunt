@@ -16,6 +16,16 @@ DIRECTIONS: list[tuple[int, int]] = [
 ]
 
 
+def _normalize_board(board: list[list[str]]) -> list[list[str]] | None:
+    """Return a lowercased rectangular copy of `board`, or None if empty/jagged."""
+    if not board or not isinstance(board, list) or not board[0]:
+        return None
+    cols = len(board[0])
+    if any(not isinstance(row, list) or len(row) != cols for row in board):
+        return None
+    return [[str(cell).lower() for cell in row] for row in board]
+
+
 def find_words(
     board: list[list[str]],
     trie: Trie,
@@ -25,11 +35,12 @@ def find_words(
 
     Returns list of {"word", "path", "score"} deduplicated by word string.
     """
-    if not board or not board[0]:
+    grid = _normalize_board(board)
+    if grid is None:
         return []
 
-    rows = len(board)
-    cols = len(board[0])
+    rows = len(grid)
+    cols = len(grid[0])
     found: dict[str, dict] = {}
     visited = [[False] * cols for _ in range(rows)]
 
@@ -52,7 +63,7 @@ def find_words(
                 continue  # no wrap-around across edges
             if visited[nr][nc]:
                 continue  # never reuse a cell
-            child = node.children.get(board[nr][nc].lower())
+            child = node.children.get(grid[nr][nc])
             if child is None:
                 continue  # prune: current prefix is not in the trie
             visited[nr][nc] = True
@@ -63,7 +74,7 @@ def find_words(
 
     for r in range(rows):
         for c in range(cols):
-            child = trie.root.children.get(board[r][c].lower())
+            child = trie.root.children.get(grid[r][c])
             if child is None:
                 continue
             visited[r][c] = True
@@ -73,46 +84,42 @@ def find_words(
     return list(found.values())
 
 
-def is_traceable(word: str, board: list[list[str]], trie: Trie) -> bool:
+def is_traceable(word: str, board: list[list[str]], trie: Trie | None = None) -> bool:
     """Return True if word can be traced on board without reusing a cell."""
     if not word:
         return False
-    if not board or not board[0]:
+    grid = _normalize_board(board)
+    if grid is None:
         return False
 
-    rows = len(board)
-    cols = len(board[0])
+    target = word.lower()
+    rows = len(grid)
+    cols = len(grid[0])
     visited = [[False] * cols for _ in range(rows)]
 
-    def explore(r: int, c: int, node: TrieNode, matched: int) -> bool:
-        """`matched` characters of `word` are consumed; `node` is word[:matched]."""
-        if matched == len(word):
+    def explore(r: int, c: int, matched: int) -> bool:
+        if matched == len(target):
             return True
+        needed = target[matched]
         for dr, dc in DIRECTIONS:
             nr, nc = r + dr, c + dc
             if not (0 <= nr < rows and 0 <= nc < cols):
                 continue
-            if visited[nr][nc]:
-                continue
-            child = node.children.get(board[nr][nc].lower())
-            if child is None:
+            if visited[nr][nc] or grid[nr][nc] != needed:
                 continue
             visited[nr][nc] = True
-            if explore(nr, nc, child, matched + 1):
+            if explore(nr, nc, matched + 1):
                 return True
             visited[nr][nc] = False
         return False
 
-    first = word[0].lower()
+    first = target[0]
     for r in range(rows):
         for c in range(cols):
-            if board[r][c].lower() != first:
-                continue
-            child = trie.root.children.get(board[r][c].lower())
-            if child is None:
+            if grid[r][c] != first:
                 continue
             visited[r][c] = True
-            if len(word) == 1 or explore(r, c, child, 1):
+            if len(target) == 1 or explore(r, c, 1):
                 return True
             visited[r][c] = False
     return False

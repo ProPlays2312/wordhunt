@@ -53,12 +53,23 @@ def index():
     return jsonify({"status": "ok", "message": "Word Hunt API"})
 
 
+def _is_valid_board(board: object) -> bool:
+    """Return True if `board` is a non-empty rectangular 2D list of strings."""
+    if not isinstance(board, list) or not board or not isinstance(board[0], list) or not board[0]:
+        return False
+    cols = len(board[0])
+    return all(
+        isinstance(row, list) and len(row) == cols and all(isinstance(cell, str) for cell in row)
+        for row in board
+    )
+
+
 @app.route("/api/solve", methods=["POST"])
 def api_solve():
     data = request.get_json(silent=True) or {}
     board = data.get("board")
-    if board is None:
-        return jsonify({"error": "missing board"}), 400
+    if not _is_valid_board(board):
+        return jsonify({"error": "invalid or missing board"}), 400
     words = bs_solve(board, VOCABULARY)
     return jsonify({"words": words})
 
@@ -89,7 +100,7 @@ def api_validate():
     candidate = data.get("candidate")
     board = data.get("board")
     found = data.get("found") or []
-    if not isinstance(candidate, str) or board is None or not isinstance(found, list):
+    if not isinstance(candidate, str) or not _is_valid_board(board) or not isinstance(found, list):
         return jsonify({"error": "invalid or missing candidate, board, or found"}), 400
     found_lower = {w.lower() for w in found}
     accepted, reason = bv_validate_word(candidate, board, found_lower, VOCABULARY)
