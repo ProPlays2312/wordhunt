@@ -86,7 +86,8 @@ def api_validate():
     found = data.get("found") or []
     if not isinstance(candidate, str) or board is None or not isinstance(found, list):
         return jsonify({"error": "invalid or missing candidate, board, or found"}), 400
-    accepted, reason = bv_validate_word(candidate, board, set(found), VOCABULARY)
+    found_lower = {w.lower() for w in found}
+    accepted, reason = bv_validate_word(candidate, board, found_lower, VOCABULARY)
     return jsonify({"accepted": accepted, "reason": reason})
 
 
