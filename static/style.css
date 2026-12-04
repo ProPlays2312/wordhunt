@@ -122,22 +122,20 @@ h1 {
   opacity: 0.75;
 }
 
-/* ---------- Status Banner ---------- */
+/* ---------- Inline feedback (small, under the word) ---------- */
 
-#message {
-  display: none;
-  margin: 0 0 1rem;
-  padding: 0.65rem 1rem;
-  border-radius: 0.75rem;
-  font-size: 0.94rem;
+#feedback {
+  min-height: 1.2rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
   font-weight: 600;
-  border: 1px solid transparent;
+  text-align: center;
+  color: var(--text-muted);
 }
-
-#message.ok { background: var(--ok-bg); border-color: var(--ok-border); color: #d8f3dc; }
-#message.error { background: var(--err-bg); border-color: var(--err-border); color: #ffd6d9; }
-#message.warn { background: var(--warn-bg); border-color: var(--warn-border); color: #ffe5c2; }
-#message.info { background: var(--panel-bg); border-color: var(--panel-border); color: var(--text-muted); }
+#feedback.ok { color: var(--tile-path); }
+#feedback.error { color: #ffb3b8; }
+#feedback.warn { color: #ffe5c2; }
+#feedback:empty { display: none; }
 
 /* ---------- Main Two-Column Table Layout ---------- */
 
@@ -244,34 +242,14 @@ h1 {
   border-color: rgba(255, 209, 102, 0.45);
 }
 
-.entry {
+.play-row {
   display: flex;
   gap: 0.55rem;
-  margin-top: 0.75rem;
+  margin-top: 0.7rem;
 }
 
-.entry input {
+.play-row button {
   flex: 1;
-  min-width: 0;
-  padding: 0.7rem 0.95rem;
-  font-size: 1rem;
-  font-weight: 600;
-  font-family: inherit;
-  color: var(--text-light);
-  background: var(--tray-bg);
-  border: 1px solid var(--panel-border);
-  border-radius: 0.75rem;
-  outline: none;
-}
-
-.entry input::placeholder {
-  color: var(--text-muted);
-  opacity: 0.7;
-}
-
-.entry input:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.25);
 }
 
 button {
@@ -305,14 +283,12 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-.entry button,
 .btn-primary {
   background: var(--accent);
   color: var(--ink);
   border-color: var(--tile-active-bevel);
 }
 
-.entry button:hover:not(:disabled),
 .btn-primary:hover:not(:disabled) {
   background: #ffe08a;
 }
@@ -419,6 +395,70 @@ button:focus-visible {
 
 #all-list li.missed {
   color: var(--text-muted);
+}
+
+/* ---------- Popup screens ---------- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(6, 18, 13, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: modal-fade 0.18s ease-out;
+}
+.modal-overlay[hidden] { display: none; }
+
+.modal-card {
+  width: min(420px, 100%);
+  text-align: center;
+  padding: 2rem 1.75rem 1.75rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(160deg, #1b4332, var(--table-deep));
+  border: 1px solid rgba(255, 209, 102, 0.35);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: modal-rise 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.modal-icon {
+  font-size: 3rem;
+  line-height: 1;
+  margin-bottom: 0.75rem;
+}
+
+.modal-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -0.02em;
+}
+
+.modal-card p {
+  margin: 0 0 1.4rem;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+#modal-action {
+  min-width: 160px;
+  font-size: 1rem;
+  padding: 0.8rem 1.4rem;
+}
+
+@keyframes modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-rise {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal-card { animation: none; }
 }
 
 /* ---------- Responsive ---------- */

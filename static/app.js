@@ -1,6 +1,8 @@
 /* static/app.js — entry layer for the frontend. DOM wiring only, no business rules.
 
-Calls the backend API (one brain function per flow) and shapes the DOM output.
+Word entry is tap/drag only: build a word from adjacent tiles, then press
+"Play word" (or Enter). New game / new best score / time's up are shown as
+popup screens instead of a top banner.
 */
 
 const API = "/api";
@@ -44,11 +46,12 @@ const state = {
   secondsLeft: ROUND_SECONDS,
   timerId: null,
   roundOver: false,
+  bestPopupShown: false,   // show the "new best" popup once per round
 };
 
 // DOM refs
 const boardEl = document.getElementById("board");
-const messageEl = document.getElementById("message");
+const feedbackEl = document.getElementById("feedback");
 const scoreEl = document.getElementById("score");
 const bestScoreEl = document.getElementById("best-score");
 const timerEl = document.getElementById("timer");
@@ -59,11 +62,16 @@ const foundEmptyEl = document.getElementById("found-empty");
 const allListEl = document.getElementById("all-list");
 const allCountEl = document.getElementById("all-count");
 const allWordsEl = document.getElementById("all-words");
-const wordInput = document.getElementById("word-input");
+const playWordBtn = document.getElementById("play-word");
+const clearWordBtn = document.getElementById("clear-word");
 const newGameBtn = document.getElementById("new-game");
 const toggleTimerBtn = document.getElementById("toggle-timer");
 const revealAllBtn = document.getElementById("reveal-all");
-const submitWordBtn = document.getElementById("submit-word");
+const modalOverlay = document.getElementById("modal-overlay");
+const modalIcon = document.getElementById("modal-icon");
+const modalTitle = document.getElementById("modal-title");
+const modalText = document.getElementById("modal-text");
+const modalAction = document.getElementById("modal-action");
 
 // ---------- API helpers ----------
 
@@ -86,12 +94,12 @@ async function fetchBoard() {
       max_attempts: 1000,
     });
     if (data.error) {
-      showMessage("Server couldn't build a board — using a starter board.", "warn");
+      showFeedback("Server couldn't build a board — using a starter board.", "warn");
       return FALLBACK_BOARD;
     }
     return data.board;
   } catch (err) {
-    showMessage("Can't reach the server — using a starter board.", "warn");
+    showFeedback("Can't reach the server — using a starter board.", "warn");
     console.error(err);
     return FALLBACK_BOARD;
   }
@@ -107,6 +115,46 @@ async function validateWord(candidate) {
 
 async function solveBoard() {
   return apiPost("/solve", { board: state.board });
+}
+
+// ---------- Inline feedback (small line under the word) ----------
+
+function showFeedback(text, kind = "error") {
+  if (!feedbackEl) return;
+  feedbackEl.textContent = text;
+  feedbackEl.className = kind;
+}
+
+function clearFeedback() {
+  if (!feedbackEl) return;
+  feedbackEl.textContent = "";
+  feedbackEl.className = "";
+}
+
+// ---------- Popup screens ----------
+
+function showModal({ icon, title, text, action = "Play", onAction = null }) {
+  if (!modalOverlay) return;
+  modalIcon.textContent = icon;
+  modalTitle.textContent = title;
+  modalText.textContent = text;
+  modalAction.textContent = action;
+  modalAction.onclick = () => {
+    hideModal();
+    if (onAction) onAction();
+  };
+  modalOverlay.hidden = false;
+  modalAction.focus();
+}
+
+function hideModal() {
+  if (modalOverlay) modalOverlay.hidden = true;
+}
+
+if (modalOverlay) {
+  modalOverlay.addEventListener("click", (e) => {
+    if (e.target === modalOverlay) hideModal();
+  });
 }
 
 // ---------- Rendering ----------
@@ -127,9 +175,7 @@ function renderBoard() {
 
 function renderScore() {
   scoreEl.textContent = String(state.score);
-  if (bestScoreEl) {
-    bestScoreEl.textContent = String(state.bestScore);
-  }
+  if (bestScoreEl) bestScoreEl.textContent = String(state.bestScore);
 }
 
 function formatTime(secs) {
@@ -182,9 +228,14 @@ async function endRound() {
   stopTimer();
   state.roundOver = true;
   clearSelection();
-  wordInput.disabled = true;
-  submitWordBtn.disabled = true;
-  await revealAllWords(`Time's up! Final score: ${state.score}.`);
+  await revealAllWords(null);
+  showModal({
+    icon: "⏰",
+    title: "Time's up!",
+    text: `You scored ${state.score} points and found ${state.found.size} ${state.found.size === 1 ? "word" : "words"}. Your best is ${state.bestScore}.`,
+    action: "New game",
+    onAction: startNewGame,
+  });
 }
 
 function renderCurrentWord() {
@@ -192,6 +243,8 @@ function renderCurrentWord() {
   const word = currentWord();
   currentWordEl.textContent = word ? word.toUpperCase() : "—";
   currentWordEl.classList.toggle("has-word", !!word);
+  if (playWordBtn) playWordBtn.disabled = !word || state.roundOver;
+  if (clearWordBtn) clearWordBtn.disabled = !word;
 }
 
 function renderFound() {
@@ -267,16 +320,6 @@ function drawPath(path) {
   });
 }
 
-function showMessage(text, kind = "error") {
-  messageEl.textContent = text;
-  messageEl.className = kind;
-  messageEl.style.display = "block";
-}
-
-function hideMessage() {
-  messageEl.style.display = "none";
-}
-
 // ---------- Word building (tap / drag) ----------
 
 let isDragging = false;
@@ -337,16 +380,12 @@ async function submitCurrent() {
 
 async function tryWord(candidate) {
   if (state.roundOver) {
-    showMessage("Round over! Start a New Game to play again.", "warn");
+    showFeedback("Round over! Start a New Game to play again.", "warn");
     return;
   }
-  startTimerIfNeeded();
   const cleaned = candidate.replace(/[^a-z]/gi, "").toLowerCase();
-  if (!cleaned) {
-    showMessage("Enter a word.", "error");
-    return;
-  }
-  hideMessage();
+  if (!cleaned) return;
+  clearFeedback();
   try {
     const data = await validateWord(cleaned);
     if (data.accepted) {
@@ -355,15 +394,24 @@ async function tryWord(candidate) {
       if (state.score > state.bestScore) {
         state.bestScore = state.score;
         saveBestScore(state.bestScore);
+        if (!state.bestPopupShown) {
+          state.bestPopupShown = true;
+          showModal({
+            icon: "🏆",
+            title: "New best score!",
+            text: `You beat your record with ${state.score} points. Keep going!`,
+            action: "Keep playing",
+          });
+        }
       }
       renderScore();
       renderFound();
-      showMessage(`+${cleaned.length} — "${cleaned.toUpperCase()}"`, "ok");
+      showFeedback(`+${cleaned.length} — "${cleaned.toUpperCase()}"`, "ok");
     } else {
-      showMessage(failureMessage(data.reason, cleaned), "error");
+      showFeedback(failureMessage(data.reason, cleaned), "error");
     }
   } catch (err) {
-    showMessage("Validation failed. Is the server running?", "error");
+    showFeedback("Validation failed. Is the server running?", "error");
     console.error(err);
   }
 }
@@ -386,10 +434,10 @@ function clearSelection() {
   renderCurrentWord();
 }
 
-// ---------- Event wiring ----------
+// ---------- Board pointer interaction ----------
 
 boardEl.addEventListener("pointerdown", (e) => {
-  if (state.roundOver) return;
+  if (state.roundOver || !modalOverlay.hidden) return;
   const tile = e.target.closest(".tile");
   if (!tile) return;
   e.preventDefault();
@@ -398,9 +446,7 @@ boardEl.addEventListener("pointerdown", (e) => {
   dragMoved = false;
   pointerDownTile = tile;
   pathWasEmptyOnDown = state.currentPath.length === 0;
-  if (pathWasEmptyOnDown) {
-    selectTile(tile);
-  }
+  if (pathWasEmptyOnDown) selectTile(tile);
 });
 
 boardEl.addEventListener("pointermove", (e) => {
@@ -408,12 +454,8 @@ boardEl.addEventListener("pointermove", (e) => {
   const el = document.elementFromPoint(e.clientX, e.clientY);
   const tile = el && el.closest(".tile");
   if (!tile || tile === pointerDownTile) return;
-  if (!dragMoved && !pathWasEmptyOnDown) {
-    selectTile(pointerDownTile);
-  }
-  if (extendCell(tile)) {
-    dragMoved = true;
-  }
+  if (!dragMoved && !pathWasEmptyOnDown) selectTile(pointerDownTile);
+  if (extendCell(tile)) dragMoved = true;
 });
 
 document.addEventListener("pointerup", () => {
@@ -432,14 +474,12 @@ document.addEventListener("pointerup", () => {
 
   // Single click/tap on a tile: build word step-by-step.
   if (!tile || wasEmpty) return;
-
   const r = +tile.dataset.r;
   const c = +tile.dataset.c;
   const last = state.currentPath[state.currentPath.length - 1];
   if (last && last.r === r && last.c === c) {
     popLastTile();
   } else if (!extendCell(tile)) {
-    // Non-adjacent or already-used tile starts a fresh selection.
     selectTile(tile);
   }
 });
@@ -448,9 +488,11 @@ document.addEventListener("pointercancel", () => {
   if (isDragging) clearSelection();
 });
 
-async function revealAllWords(prefixMsg = null) {
+// ---------- Actions ----------
+
+async function revealAllWords() {
   if (!state.board || state.board.length === 0) {
-    showMessage("Start a new game first.", "error");
+    showFeedback("Start a new game first.", "error");
     return;
   }
   try {
@@ -461,10 +503,9 @@ async function revealAllWords(prefixMsg = null) {
     state.showingAll = true;
     allWordsEl.style.display = "block";
     renderAll();
-    const countMsg = `${state.allWords.length} words on this board.`;
-    showMessage(prefixMsg ? `${prefixMsg} ${countMsg}` : countMsg, "ok");
+    showFeedback(`${state.allWords.length} words on this board.`, "ok");
   } catch (err) {
-    showMessage("Could not reveal words. Is the server running?", "error");
+    showFeedback("Could not reveal words. Is the server running?", "error");
     console.error(err);
   }
 }
@@ -482,23 +523,29 @@ async function startNewGame() {
   state.showingAll = false;
   state.roundOver = false;
   state.timerStarted = false;
+  state.bestPopupShown = false;
   state.secondsLeft = ROUND_SECONDS;
-  wordInput.disabled = false;
-  submitWordBtn.disabled = false;
   allWordsEl.style.display = "none";
   clearSelection();
   clearPathHighlight();
+  clearFeedback();
   renderScore();
   renderFound();
   renderTimer();
-  showMessage("Generating board…", "info");
+  showFeedback("Generating board…", "info");
   try {
     const board = await fetchBoard();
     state.board = board;
     renderBoard();
     renderScore();
     renderCurrentWord();
-    showMessage("New game. Press a letter to start the timer!", "ok");
+    clearFeedback();
+    showModal({
+      icon: "🎲",
+      title: "New game",
+      text: "Your board is ready. Tap or drag adjacent letters to build a word, then press Play word. The 3-minute timer starts with your first word.",
+      action: "Play",
+    });
   } finally {
     isGenerating = false;
     newGameBtn.disabled = false;
@@ -511,50 +558,21 @@ if (toggleTimerBtn) {
   toggleTimerBtn.addEventListener("click", () => {
     state.timerEnabled = !state.timerEnabled;
     toggleTimerBtn.textContent = state.timerEnabled ? "Timer: On" : "Timer: Off";
-    if (state.timerEnabled) {
-      startTimer();
-    } else {
-      stopTimer();
-      renderTimer();
-    }
+    if (state.timerEnabled) startTimer();
+    else { stopTimer(); renderTimer(); }
   });
 }
 
 revealAllBtn.addEventListener("click", () => revealAllWords());
 
-submitWordBtn.addEventListener("click", () => {
-  const word = wordInput.value.trim();
-  if (word) {
-    wordInput.value = "";
-    tryWord(word);
-  } else if (state.currentPath.length > 0) {
-    submitCurrent();
-  }
-});
-
-wordInput.addEventListener("input", () => {
-  if (wordInput.value.trim().length > 0) {
-    startTimerIfNeeded();
-  }
-});
-
-wordInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    const word = wordInput.value.trim();
-    if (word) {
-      wordInput.value = "";
-      tryWord(word);
-    } else if (state.currentPath.length > 0) {
-      submitCurrent();
-    }
-  }
-});
+if (playWordBtn) playWordBtn.addEventListener("click", submitCurrent);
+if (clearWordBtn) clearWordBtn.addEventListener("click", clearSelection);
 
 document.addEventListener("keydown", (e) => {
+  if (!modalOverlay.hidden) return; // let the popup handle input
   if (e.key === "Escape" && state.currentPath.length > 0) {
     clearSelection();
-  } else if (e.key === "Enter" && document.activeElement !== wordInput && state.currentPath.length > 0) {
+  } else if (e.key === "Enter" && state.currentPath.length > 0) {
     e.preventDefault();
     submitCurrent();
   }

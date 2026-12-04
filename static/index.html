@@ -7,14 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=3" />
+  <link rel="stylesheet" href="/static/style.css?v=4" />
 </head>
 <body>
   <main id="app">
     <header class="topbar">
       <div class="brand">
         <h1>Word Hunt</h1>
-        <p class="subtitle">Drag adjacent tiles or type words of 3+ letters</p>
+        <p class="subtitle">Tap or drag adjacent letters to build words of 3+ letters</p>
       </div>
       <div class="hud">
         <div class="stat">
@@ -29,29 +29,19 @@
       </div>
     </header>
 
-    <div id="message" role="status" aria-live="polite"></div>
-
     <div class="workspace">
       <section class="board-column" aria-label="Game board">
         <div class="tray">
           <div id="board" role="grid" aria-label="4 by 4 letter grid"></div>
         </div>
 
-        <div id="current-word" aria-live="polite"></div>
+        <div id="current-word" aria-live="polite">—</div>
+        <div id="feedback" role="status" aria-live="polite"></div>
 
-        <form class="entry" onsubmit="return false;">
-          <input
-            type="text"
-            id="word-input"
-            maxlength="16"
-            autocomplete="off"
-            autocapitalize="characters"
-            spellcheck="false"
-            placeholder="Type a word..."
-            aria-label="Word input"
-          />
-          <button type="submit" id="submit-word">Play word</button>
-        </form>
+        <div class="play-row">
+          <button type="button" id="play-word" class="btn-primary" disabled>Play word</button>
+          <button type="button" id="clear-word" disabled>Clear</button>
+        </div>
 
         <div class="toolbar">
           <button type="button" id="new-game" class="btn-primary">New board</button>
@@ -66,7 +56,7 @@
             <h2>Found words</h2>
             <span id="found-count" class="count-pill">0</span>
           </div>
-          <p id="found-empty" class="empty-hint">Click any found word to highlight its path on the board.</p>
+          <p id="found-empty" class="empty-hint">Tap any found word to highlight its path on the board.</p>
           <ul id="found-list"></ul>
         </section>
 
@@ -80,6 +70,17 @@
       </aside>
     </div>
   </main>
-  <script src="/static/app.js?v=3"></script>
+
+  <!-- Popup screen for new game / new best score / time's up -->
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-text">
+      <div id="modal-icon" class="modal-icon">🎲</div>
+      <h2 id="modal-title">New game</h2>
+      <p id="modal-text"></p>
+      <button type="button" id="modal-action" class="btn-primary">Play</button>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>
