@@ -117,4 +117,4 @@ def test_vercel_entrypoint_and_config():
     assert vercel_app is app
     root = pathlib.Path(__file__).resolve().parent.parent
     cfg = json.loads((root / "vercel.json").read_text(encoding="utf-8"))
-    assert cfg["rewrites"] == [{"source": "/(.*)", "destination": "/api/index"}]
+    assert cfg["routes"] == [{"src": "/(.*)", "dest": "api/index.py"}]
