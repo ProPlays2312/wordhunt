@@ -105,6 +105,16 @@ def test_wordlist_load_list_from_url(monkeypatch):
 
     monkeypatch.setattr(
         "wordlist.loader.urlopen",
-        lambda url, timeout=5: FakeResp(b"Cat dog! a 123 QUICK\n"),
+        lambda url, timeout=8: FakeResp(b"Cat dog! a 123 QUICK\n"),
     )
     assert load_list("https://example.com/words.txt") == ["cat", "dog", "quick"]
+
+
+def test_vercel_entrypoint_and_config():
+    import json
+    from api.index import app as vercel_app
+
+    assert vercel_app is app
+    root = pathlib.Path(__file__).resolve().parent.parent
+    cfg = json.loads((root / "vercel.json").read_text(encoding="utf-8"))
+    assert cfg["rewrites"] == [{"source": "/(.*)", "destination": "/api/index"}]
