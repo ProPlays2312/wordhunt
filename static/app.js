@@ -233,6 +233,7 @@ async function endGame(reason) {
   if (state.roundOver) return;
   stopTimer();
   state.roundOver = true;
+  boardEl.classList.add("game-over");
   clearSelection();
   await revealAllWords();
 
@@ -405,6 +406,7 @@ function currentWord() {
 }
 
 async function submitCurrent() {
+  if (state.roundOver) return;
   const word = currentWord();
   if (!word) return;
   clearSelection();
@@ -547,6 +549,7 @@ async function startNewGame(showIntro = true) {
   isGenerating = true;
   newGameBtn.disabled = true;
   stopTimer();
+  boardEl.classList.remove("game-over");
   state.bestAtRoundStart = state.bestScore;
   state.found = new Set();
   state.score = 0;

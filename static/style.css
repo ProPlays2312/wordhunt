@@ -193,6 +193,12 @@ h1 {
   border-bottom-color: var(--tile-active-bevel);
 }
 
+#board.game-over .tile {
+  opacity: 0.55;
+  cursor: default;
+  pointer-events: none;
+}
+
 .tile.path {
   background: var(--tile-path);
   border-color: #b7e4c7;
