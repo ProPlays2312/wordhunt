@@ -10,6 +10,8 @@ and a vanilla HTML/CSS/JS frontend.
 - `letters/` — English-frequency-weighted letters
 - `wordlist/` — ENABLE loader/cleaner
 - `static/` — frontend (HTML/CSS/JS, no framework)
+- `api/index.py` — Vercel serverless entry point (re-exports the Flask `app`)
+- `vercel.json` — Vercel build/route config
 - `tests/` — one interface test per module
 
 ## Build order (walking skeleton first)
@@ -20,9 +22,23 @@ and a vanilla HTML/CSS/JS frontend.
 5. `static/` frontend wiring
 6. One interface test per module; error handling polish
 
-## Run
+## Run locally
 ```
 pip install -r requirements.txt
 python app.py
 ```
 Then open `http://localhost:5000`.
+
+The word list is bundled at `wordlist/enable.txt` (~77k frequency-filtered ENABLE words). It is loaded from disk at startup — no network calls, so cold starts are fast.
+
+## Deploy to Vercel
+The Flask app is deployment-ready. `vercel.json` routes all requests to `api/index.py`, which re-exports the `app` object for Vercel's Python runtime.
+
+```
+npm i -g vercel
+vercel        # preview deploy
+vercel --prod # production deploy
+```
+Or import `https://github.com/ProPlays2312/wordhunt` in the Vercel dashboard and deploy — no config needed.
+
+All files (word list, frontend, modules) are bundled automatically. The app runs the same code locally and on Vercel.
