@@ -25,9 +25,14 @@ from typing import Final
 MIN_LENGTH: Final[int] = 3
 MAX_LENGTH: Final[int] = 16
 
-# Curated ENABLE/Scrabble dictionary (real words only, public domain).
-# Fetched from the cloud on first use and cached for the lifetime of the process.
-DICT_URL: Final[str] = "https://norvig.com/ngrams/enable1.txt"
+# Curated dictionary: WordNet (Princeton, open source) ∩ Google's 10k common
+# words, pre-built into a tiny bundled file so cold starts are instant.
+# No 10MB download, no database — the words load into the cached in-memory trie.
+import os as _os
+
+BUNDLED_PATH: Final[str] = _os.path.join(
+    _os.path.dirname(__file__), "common_words.txt"
+)
 
 # Used only if the cloud fetch fails, so the game never starts empty.
 _FALLBACK_WORDS: Final[tuple[str, ...]] = (
@@ -47,19 +52,17 @@ _FALLBACK_WORDS: Final[tuple[str, ...]] = (
 
 
 @lru_cache(maxsize=1)
-def get_vocabulary(url: str = DICT_URL, timeout: int = 8) -> frozenset[str]:
-    """Return the cleaned cloud vocabulary, fetched once and cached.
+def get_vocabulary(timeout: int = 8) -> frozenset[str]:
+    """Return the bundled common-word vocabulary (WordNet ∩ Google 10k).
 
-    Uses a curated Scrabble dictionary so every accepted word is a real word.
-    Falls back to a small built-in set if the network is unavailable.
+    Loaded once from a tiny (~40KB) file and cached. Words are real dictionary
+    entries that are also common, so obscure Scrabble junk is excluded.
+    Falls back to a built-in set if the file is missing.
     """
-    from urllib.error import URLError
-
-    from .loader import fetch_url_tokens
-
     try:
-        words = clean(fetch_url_tokens(url, timeout=timeout))
-    except (URLError, OSError, ValueError):
+        with open(BUNDLED_PATH, encoding="utf-8") as fh:
+            words = clean(fh.read().split())
+    except (OSError, ValueError):
         return frozenset(_FALLBACK_WORDS)
     return frozenset(words)
 

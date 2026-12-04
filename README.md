@@ -29,7 +29,7 @@ python app.py
 ```
 Then open `http://localhost:5000`.
 
-The accepted word list is fetched from the cloud on first use (Norvig's curated ENABLE/Scrabble dictionary, ~172k real words) and cached in memory. Startup stays fast because nothing is downloaded at import time. A small built-in fallback is used if the network is unavailable.
+The accepted word list is a tiny (~40KB) bundled file at `wordlist/common_words.txt`: real dictionary words from WordNet (Princeton's open-source lexical database) intersected with Google's 10k most common words. This keeps every accepted word both real and common, excludes obscure Scrabble-only entries, and loads instantly (no 10MB download or database at startup). To regenerate it, intersect WordNet lemmas (data files, lowercase entries only) with Google's 10k list. A built-in fallback is used if the file is missing.
 
 ## Deploy to Vercel
 The Flask app is deployment-ready. `vercel.json` routes all requests to `api/index.py`, which re-exports the `app` object for Vercel's Python runtime.
