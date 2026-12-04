@@ -19,10 +19,49 @@ Only interface.py is imported across folders. Nothing imports loader.py internal
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable
+from functools import lru_cache
 from typing import Final
 
 MIN_LENGTH: Final[int] = 3
 MAX_LENGTH: Final[int] = 16
+
+# Curated ENABLE/Scrabble dictionary (real words only, public domain).
+# Fetched from the cloud on first use and cached for the lifetime of the process.
+DICT_URL: Final[str] = "https://norvig.com/ngrams/enable1.txt"
+
+# Used only if the cloud fetch fails, so the game never starts empty.
+_FALLBACK_WORDS: Final[tuple[str, ...]] = (
+    "cat dog sun run sit love word game board tile find play score best time "
+    "the and you are for not with this that have from they want word hunt "
+    "apple banana orange grape lemon peach berry fruit tree river mountain "
+    "house car train plane ship road street city town village farm water "
+    "fire wind earth night day morning evening star moon sky cloud rain snow "
+    "happy sad fast slow big small good bad new old hot cold red blue green "
+    "black white young strong quiet loud near far high low left right open "
+    "close walk talk read write eat drink sleep wake work rest friend family "
+    "music song dance book page pen paper desk chair table door window room "
+    "school teacher student learn teach know think ask answer help give take "
+    "make build create start stop finish next last first never always often "
+    "search solve spell letter path neighbor wordlist question answer"
+)
+
+
+@lru_cache(maxsize=1)
+def get_vocabulary(url: str = DICT_URL, timeout: int = 8) -> frozenset[str]:
+    """Return the cleaned cloud vocabulary, fetched once and cached.
+
+    Uses a curated Scrabble dictionary so every accepted word is a real word.
+    Falls back to a small built-in set if the network is unavailable.
+    """
+    from urllib.error import URLError
+
+    from .loader import fetch_url_tokens
+
+    try:
+        words = clean(fetch_url_tokens(url, timeout=timeout))
+    except (URLError, OSError, ValueError):
+        return frozenset(_FALLBACK_WORDS)
+    return frozenset(words)
 
 
 def load_list(path: str) -> list[str]:
@@ -34,34 +73,6 @@ def load_list(path: str) -> list[str]:
     from .loader import load_list as _load_list
 
     return _load_list(path)
-
-
-def load_online_vocabulary(
-    freq_url: str,
-    dict_url: str,
-    short_limit: int = 8000,
-) -> frozenset[str]:
-    """Build a clean vocabulary by intersecting a frequency list with a dictionary.
-
-    3-letter words are restricted to the top `short_limit` frequency entries to
-    exclude obscure 3-letter abbreviations, while 4-16 letter words use the full
-    frequency list intersected with the dictionary.
-    """
-    from urllib.error import URLError
-
-    from .loader import fetch_url_tokens
-
-    try:
-        tokens = fetch_url_tokens(freq_url)
-        dict_words = frozenset(clean(fetch_url_tokens(dict_url)))
-    except (URLError, OSError, ValueError) as exc:
-        raise ValueError(f"Cannot load online vocabulary: {exc}") from exc
-
-    # FrequencyFiles like en_50k.txt have "<word> <count>" pairs; keep alpha tokens in order.
-    freq_words = [t for t in tokens if t.isalpha()]
-    short_words = {w for w in clean(freq_words[:short_limit]) if len(w) == MIN_LENGTH}
-    long_words = {w for w in clean(freq_words) if len(w) > MIN_LENGTH}
-    return frozenset((short_words | long_words) & dict_words)
 
 
 def clean(words: Iterable[str]) -> list[str]:

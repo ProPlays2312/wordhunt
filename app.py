@@ -12,21 +12,14 @@ from flask import Flask, jsonify, request, send_from_directory
 from brain.generate import generate_board as bg_generate_board
 from brain.solve import solve as bs_solve
 from brain.validate import validate_word as bv_validate_word
-from wordlist.interface import load_list
+from wordlist.interface import get_vocabulary
 
 app = Flask(__name__)
 
-# Load the bundled word list from disk. Never fetch at import time: network
-# calls during cold starts (Vercel) or local boot slow startup and can fail.
-WORDLIST_PATH = os.path.join(os.path.dirname(__file__), "wordlist", "enable.txt")
-try:
-    VOCABULARY: frozenset[str] = frozenset(load_list(WORDLIST_PATH))
-except (FileNotFoundError, ValueError):
-    VOCABULARY = frozenset()
-    print(
-        f"Warning: could not load word list from {WORDLIST_PATH!r}; "
-        "starting with an empty vocabulary."
-    )
+
+def vocabulary() -> frozenset[str]:
+    """Lazy, cached cloud vocabulary — fetched on first request, not at import."""
+    return get_vocabulary()
 
 
 @app.after_request
@@ -65,7 +58,7 @@ def api_solve():
     board = data.get("board")
     if not _is_valid_board(board):
         return jsonify({"error": "invalid or missing board"}), 400
-    words = bs_solve(board, VOCABULARY)
+    words = bs_solve(board, vocabulary())
     return jsonify({"words": words})
 
 
@@ -98,7 +91,7 @@ def api_validate():
     if not isinstance(candidate, str) or not _is_valid_board(board) or not isinstance(found, list):
         return jsonify({"error": "invalid or missing candidate, board, or found"}), 400
     found_lower = {w.lower() for w in found}
-    accepted, reason = bv_validate_word(candidate, board, found_lower, VOCABULARY)
+    accepted, reason = bv_validate_word(candidate, board, found_lower, vocabulary())
     return jsonify({"accepted": accepted, "reason": reason})
 
 

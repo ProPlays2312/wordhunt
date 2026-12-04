@@ -21,23 +21,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from letters.weights import random_board
-from wordlist.interface import load_online_vocabulary
+from wordlist.interface import get_vocabulary
 
-# Default vocabulary, fetched from online word lists.
-# Falls back to an empty frozenset if offline so the module stays importable;
-# callers can bind find_words to their own vocabulary for deterministic tests.
-_ONLINE_FREQ_URL = (
-    "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/"
-    "content/2018/en/en_50k.txt"
-)
-_ONLINE_DICT_URL = "https://norvig.com/ngrams/enable1.txt"
-
-try:
-    DEFAULT_VOCABULARY: frozenset[str] = load_online_vocabulary(
-        _ONLINE_FREQ_URL, _ONLINE_DICT_URL
-    )
-except ValueError:
-    DEFAULT_VOCABULARY = frozenset()
+# The cloud vocabulary is fetched lazily on first use and cached, so importing
+# this module never blocks startup (important for Vercel cold starts).
+def default_vocabulary() -> frozenset[str]:
+    return get_vocabulary()
 
 
 def make_board() -> list[list[str]]:
@@ -51,7 +40,7 @@ def should_keep(
     target_min_words: int,
 ) -> bool:
     """Return True if board yields at least target_min_words valid words."""
-    found = find_words(board, DEFAULT_VOCABULARY)
+    found = find_words(board, default_vocabulary())
     return len(found) >= target_min_words
 
 

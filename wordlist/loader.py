@@ -10,9 +10,9 @@ from .interface import clean, load_list
 
 
 @lru_cache(maxsize=4)
-def fetch_url_tokens(url: str) -> tuple[str, ...]:
+def fetch_url_tokens(url: str, timeout: int = 8) -> tuple[str, ...]:
     """Fetch a remote word list once per URL, preserving token order."""
-    with urlopen(url, timeout=15) as resp:
+    with urlopen(url, timeout=timeout) as resp:
         text = resp.read().decode("utf-8", errors="replace")
     if not text:
         raise ValueError(f"Word list is empty: {url!r}")

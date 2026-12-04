@@ -20,22 +20,22 @@ def test_index_serves_html():
 
 
 def test_api_generate_and_solve_and_validate(monkeypatch):
-    if not app_module.VOCABULARY:
-        sample = frozenset(
-            {"cat", "cats", "act", "acts", "rat", "rats", "art", "arts", "tar", "star", "cart", "scar"}
-        )
-        monkeypatch.setattr(app_module, "VOCABULARY", sample)
-        monkeypatch.setattr(gen_iface, "DEFAULT_VOCABULARY", sample)
-        monkeypatch.setattr(
-            gen_iface,
-            "make_board",
-            lambda: [
-                ["C", "A", "T", "S"],
-                ["R", "A", "T", "S"],
-                ["S", "T", "A", "R"],
-                ["X", "X", "X", "X"],
-            ],
-        )
+    # Patch the lazy cloud loaders so the test is deterministic and offline.
+    sample = frozenset(
+        {"cat", "cats", "act", "acts", "rat", "rats", "art", "arts", "tar", "star", "cart", "scar"}
+    )
+    monkeypatch.setattr(app_module, "vocabulary", lambda: sample)
+    monkeypatch.setattr(gen_iface, "default_vocabulary", lambda: sample)
+    monkeypatch.setattr(
+        gen_iface,
+        "make_board",
+        lambda: [
+            ["C", "A", "T", "S"],
+            ["R", "A", "T", "S"],
+            ["S", "T", "A", "R"],
+            ["X", "X", "X", "X"],
+        ],
+    )
 
     client = app.test_client()
 

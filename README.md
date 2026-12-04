@@ -8,7 +8,7 @@ and a vanilla HTML/CSS/JS frontend.
 - `solver/` — trie + DFS with visited-set backtracking (no cell reuse)
 - `generator/` — rejection-sampling board generator with vowel guard
 - `letters/` — English-frequency-weighted letters
-- `wordlist/` — ENABLE loader/cleaner
+- `wordlist/` — cloud dictionary loader/cleaner (curated ENABLE word list)
 - `static/` — frontend (HTML/CSS/JS, no framework)
 - `api/index.py` — Vercel serverless entry point (re-exports the Flask `app`)
 - `vercel.json` — Vercel build/route config
@@ -29,7 +29,7 @@ python app.py
 ```
 Then open `http://localhost:5000`.
 
-The word list is bundled at `wordlist/enable.txt` (~77k frequency-filtered ENABLE words). It is loaded from disk at startup — no network calls, so cold starts are fast.
+The accepted word list is fetched from the cloud on first use (Norvig's curated ENABLE/Scrabble dictionary, ~172k real words) and cached in memory. Startup stays fast because nothing is downloaded at import time. A small built-in fallback is used if the network is unavailable.
 
 ## Deploy to Vercel
 The Flask app is deployment-ready. `vercel.json` routes all requests to `api/index.py`, which re-exports the `app` object for Vercel's Python runtime.
