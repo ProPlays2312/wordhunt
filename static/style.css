@@ -122,20 +122,17 @@ h1 {
   opacity: 0.75;
 }
 
-/* ---------- Inline feedback (small, under the word) ---------- */
+/* ---------- Feedback shown in the word box above the board ---------- */
 
-#feedback {
-  min-height: 1.2rem;
-  margin: 0.3rem 0 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-align: center;
-  color: var(--text-muted);
+#current-word.is-feedback {
+  letter-spacing: normal;
+  font-size: 0.98rem;
+  font-weight: 700;
 }
-#feedback.ok { color: var(--tile-path); }
-#feedback.error { color: #ffb3b8; }
-#feedback.warn { color: #ffe5c2; }
-#feedback:empty { display: none; }
+#current-word.ok { color: var(--tile-path); border-color: rgba(149, 213, 178, 0.45); }
+#current-word.error { color: #ffb3b8; border-color: rgba(224, 108, 117, 0.45); }
+#current-word.warn { color: #ffe5c2; border-color: rgba(244, 162, 97, 0.45); }
+#current-word.info { color: var(--text-muted); }
 
 /* ---------- Main Two-Column Table Layout ---------- */
 

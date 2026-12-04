@@ -47,11 +47,11 @@ const state = {
   timerId: null,
   roundOver: false,
   bestPopupShown: false,   // show the "new best" popup once per round
+  showingFeedback: false,  // word box is showing a message instead of the built word
 };
 
 // DOM refs
 const boardEl = document.getElementById("board");
-const feedbackEl = document.getElementById("feedback");
 const scoreEl = document.getElementById("score");
 const bestScoreEl = document.getElementById("best-score");
 const timerEl = document.getElementById("timer");
@@ -117,18 +117,21 @@ async function solveBoard() {
   return apiPost("/solve", { board: state.board });
 }
 
-// ---------- Inline feedback (small line under the word) ----------
+// ---------- Feedback (shown in the word box above the board) ----------
 
 function showFeedback(text, kind = "error") {
-  if (!feedbackEl) return;
-  feedbackEl.textContent = text;
-  feedbackEl.className = kind;
+  if (!currentWordEl) return;
+  state.showingFeedback = true;
+  currentWordEl.textContent = text;
+  currentWordEl.className = `is-feedback ${kind}`;
+  if (playWordBtn) playWordBtn.disabled = true;
+  if (clearWordBtn) clearWordBtn.disabled = true;
 }
 
 function clearFeedback() {
-  if (!feedbackEl) return;
-  feedbackEl.textContent = "";
-  feedbackEl.className = "";
+  state.showingFeedback = false;
+  if (currentWordEl) currentWordEl.className = "";
+  renderCurrentWord();
 }
 
 // ---------- Popup screens ----------
@@ -239,10 +242,10 @@ async function endRound() {
 }
 
 function renderCurrentWord() {
-  if (!currentWordEl) return;
+  if (!currentWordEl || state.showingFeedback) return;
   const word = currentWord();
   currentWordEl.textContent = word ? word.toUpperCase() : "—";
-  currentWordEl.classList.toggle("has-word", !!word);
+  currentWordEl.className = word ? "has-word" : "";
   if (playWordBtn) playWordBtn.disabled = !word || state.roundOver;
   if (clearWordBtn) clearWordBtn.disabled = !word;
 }
@@ -333,6 +336,8 @@ function getTileEl(r, c) {
 
 function selectTile(tile) {
   clearPathHighlight();
+  state.showingFeedback = false;
+  currentWordEl.className = "";
   const r = +tile.dataset.r;
   const c = +tile.dataset.c;
   state.currentPath = [{ r, c }];
@@ -374,8 +379,8 @@ function currentWord() {
 async function submitCurrent() {
   const word = currentWord();
   if (!word) return;
-  await tryWord(word);
   clearSelection();
+  await tryWord(word);
 }
 
 async function tryWord(candidate) {
@@ -431,6 +436,8 @@ function clearSelection() {
   state.currentPath = [];
   document.querySelectorAll(".tile.selected").forEach((t) => t.classList.remove("selected"));
   isDragging = false;
+  state.showingFeedback = false;
+  if (currentWordEl) currentWordEl.className = "";
   renderCurrentWord();
 }
 
