@@ -46,7 +46,7 @@ const state = {
   secondsLeft: ROUND_SECONDS,
   timerId: null,
   roundOver: false,
-  bestPopupShown: false,   // show the "new best" popup once per round
+  bestAtRoundStart: 0,     // best score before this round (for the end-of-game popup)
   showingFeedback: false,  // word box is showing a message instead of the built word
 };
 
@@ -227,18 +227,46 @@ function startTimerIfNeeded() {
   startTimer();
 }
 
-async function endRound() {
+// Game ends on: time up, user clicks "Show all words", or all words found.
+// The best-score popup is shown here only, never during play.
+async function endGame(reason) {
+  if (state.roundOver) return;
   stopTimer();
   state.roundOver = true;
   clearSelection();
-  await revealAllWords(null);
-  showModal({
-    icon: "⏰",
-    title: "Time's up!",
-    text: `You scored ${state.score} points and found ${state.found.size} ${state.found.size === 1 ? "word" : "words"}. Your best is ${state.bestScore}.`,
-    action: "New game",
-    onAction: () => startNewGame(false), // already in a popup — skip the redundant intro
-  });
+  await revealAllWords();
+
+  const beatBest = state.score > state.bestAtRoundStart;
+  const stats = `You scored ${state.score} points and found ${state.found.size} ${state.found.size === 1 ? "word" : "words"}.`;
+  const startOver = { action: "New game", onAction: () => startNewGame(false) };
+
+  if (reason === "timeUp") {
+    showModal({
+      icon: beatBest ? "🏆" : "⏰",
+      title: beatBest ? "New best score!" : "Time's up!",
+      text: beatBest ? `${stats} You beat your record!` : `${stats} Your best is ${state.bestScore}.`,
+      ...startOver,
+    });
+  } else if (reason === "allWords") {
+    showModal({
+      icon: beatBest ? "🏆" : "🎉",
+      title: beatBest ? "New best score!" : "All words found!",
+      text: beatBest ? `${stats} You found every word and beat your record!` : `${stats} You found every word on the board!`,
+      ...startOver,
+    });
+  } else if (beatBest) {
+    // User clicked "Show all words" and beat their record.
+    showModal({
+      icon: "🏆",
+      title: "New best score!",
+      text: `${stats} You beat your record!`,
+      ...startOver,
+    });
+  }
+}
+
+async function endRound() {
+  await endGame("timeUp");
 }
 
 function renderCurrentWord() {
@@ -399,19 +427,14 @@ async function tryWord(candidate) {
       if (state.score > state.bestScore) {
         state.bestScore = state.score;
         saveBestScore(state.bestScore);
-        if (!state.bestPopupShown) {
-          state.bestPopupShown = true;
-          showModal({
-            icon: "🏆",
-            title: "New best score!",
-            text: `You beat your record with ${state.score} points. Keep going!`,
-            action: "Keep playing",
-          });
-        }
       }
       renderScore();
       renderFound();
       showFeedback(`+${cleaned.length} — "${cleaned.toUpperCase()}"`, "ok");
+      // Finding every word ends the game (best-score popup shown at end).
+      if (state.allWords.length > 0 && state.found.size >= state.allWords.length) {
+        await endGame("allWords");
+      }
     } else {
       showFeedback(failureMessage(data.reason, cleaned), "error");
     }
@@ -524,13 +547,13 @@ async function startNewGame(showIntro = true) {
   isGenerating = true;
   newGameBtn.disabled = true;
   stopTimer();
+  state.bestAtRoundStart = state.bestScore;
   state.found = new Set();
   state.score = 0;
   state.allWords = [];
   state.showingAll = false;
   state.roundOver = false;
   state.timerStarted = false;
-  state.bestPopupShown = false;
   state.secondsLeft = ROUND_SECONDS;
   allWordsEl.style.display = "none";
   clearSelection();
@@ -546,6 +569,13 @@ async function startNewGame(showIntro = true) {
     renderBoard();
     renderScore();
     renderCurrentWord();
+    // Solve once up front so we can detect "all words found" during play.
+    try {
+      const solved = await solveBoard();
+      state.allWords = solved.words || [];
+    } catch {
+      state.allWords = [];
+    }
     clearFeedback();
     if (showIntro) {
       showModal({
@@ -572,7 +602,10 @@ if (toggleTimerBtn) {
   });
 }
 
-revealAllBtn.addEventListener("click", () => revealAllWords());
+revealAllBtn.addEventListener("click", () => {
+  if (state.roundOver) return;
+  endGame("reveal"); // clicking "Show all words" ends the round
+});
 
 if (playWordBtn) playWordBtn.addEventListener("click", submitCurrent);
 if (clearWordBtn) clearWordBtn.addEventListener("click", clearSelection);
