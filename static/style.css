@@ -222,7 +222,7 @@ h1 {
 /* ---------- Live Word Pill & Controls ---------- */
 
 #current-word {
-  margin: 0.85rem 0 0;
+  margin: 0 0 0.85rem;
   min-height: 2.5rem;
   padding: 0.45rem 0.9rem;
   border-radius: 0.75rem;

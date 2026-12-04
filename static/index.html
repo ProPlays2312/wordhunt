@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=4" />
+  <link rel="stylesheet" href="/static/style.css?v=5" />
 </head>
 <body>
   <main id="app">
@@ -31,11 +31,12 @@
 
     <div class="workspace">
       <section class="board-column" aria-label="Game board">
+        <div id="current-word" aria-live="polite">—</div>
+
         <div class="tray">
           <div id="board" role="grid" aria-label="4 by 4 letter grid"></div>
         </div>
 
-        <div id="current-word" aria-live="polite">—</div>
         <div id="feedback" role="status" aria-live="polite"></div>
 
         <div class="play-row">
@@ -81,6 +82,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>
