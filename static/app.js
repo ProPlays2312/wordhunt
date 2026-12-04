@@ -544,7 +544,7 @@ async function revealAllWords() {
 
 let isGenerating = false;
 
-async function startNewGame(showIntro = true) {
+async function startNewGame(showIntro = false) {
   if (isGenerating) return;
   isGenerating = true;
   newGameBtn.disabled = true;
@@ -594,7 +594,7 @@ async function startNewGame(showIntro = true) {
   }
 }
 
-newGameBtn.addEventListener("click", () => startNewGame());
+newGameBtn.addEventListener("click", () => startNewGame(true));
 
 if (toggleTimerBtn) {
   toggleTimerBtn.addEventListener("click", () => {
@@ -625,4 +625,4 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- Boot ----------
 
-document.addEventListener("DOMContentLoaded", () => startNewGame());
+document.addEventListener("DOMContentLoaded", () => startNewGame(false));
