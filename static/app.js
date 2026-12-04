@@ -237,7 +237,7 @@ async function endRound() {
     title: "Time's up!",
     text: `You scored ${state.score} points and found ${state.found.size} ${state.found.size === 1 ? "word" : "words"}. Your best is ${state.bestScore}.`,
     action: "New game",
-    onAction: startNewGame,
+    onAction: () => startNewGame(false), // already in a popup — skip the redundant intro
   });
 }
 
@@ -519,7 +519,7 @@ async function revealAllWords() {
 
 let isGenerating = false;
 
-async function startNewGame() {
+async function startNewGame(showIntro = true) {
   if (isGenerating) return;
   isGenerating = true;
   newGameBtn.disabled = true;
@@ -547,19 +547,21 @@ async function startNewGame() {
     renderScore();
     renderCurrentWord();
     clearFeedback();
-    showModal({
-      icon: "🎲",
-      title: "New game",
-      text: "Your board is ready. Tap or drag adjacent letters to build a word, then press Play word. The 3-minute timer starts with your first word.",
-      action: "Play",
-    });
+    if (showIntro) {
+      showModal({
+        icon: "🎲",
+        title: "New game",
+        text: "Your board is ready. Tap or drag adjacent letters to build a word, then press Play word. The 3-minute timer starts with your first word.",
+        action: "Play",
+      });
+    }
   } finally {
     isGenerating = false;
     newGameBtn.disabled = false;
   }
 }
 
-newGameBtn.addEventListener("click", startNewGame);
+newGameBtn.addEventListener("click", () => startNewGame());
 
 if (toggleTimerBtn) {
   toggleTimerBtn.addEventListener("click", () => {
@@ -587,4 +589,4 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- Boot ----------
 
-document.addEventListener("DOMContentLoaded", startNewGame);
+document.addEventListener("DOMContentLoaded", () => startNewGame());
